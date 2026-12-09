@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/scorecard-dismiss-informational.sh
 #
-# Dismiss the six informational OSSF Scorecard TokenPermissionsID alerts that
+# Dismiss the five informational OSSF Scorecard TokenPermissionsID alerts that
 # correspond to legitimate, security-reviewed uses of `contents: write` at the
 # job level. Each alert has an inline justification comment in its workflow
 # file and a row in docs/SECURITY-POSTURE-NOTES.md.
@@ -42,11 +42,10 @@ EOM
 # Informational TokenPermissionsID alerts with inline justifications:
 #   #9  publish-npm.yml             SBOM attachment to GitHub Release
 #   #10 publish-pypi.yml            Immutable Release lifecycle + SBOMs
-#   #44 auto-close-bot-prs.yml      git.deleteRef on closed bot PR branches
 #   #45 delete-merged-branches.yml  git.deleteRef on merged PR head branch
 #   #46 delete-stale-bot-branches   gh api DELETE refs/heads/<branch>
 #   #47 release-drafter.yml         release-drafter action minimum perms
-ALERTS=(9 10 44 45 46 47)
+ALERTS=(9 10 45 46 47)
 
 for alert in "${ALERTS[@]}"; do
   echo "Dismissing alert #${alert}…"

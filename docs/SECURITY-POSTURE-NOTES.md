@@ -16,7 +16,7 @@ OSSF Scorecard's [Token-Permissions](https://github.com/ossf/scorecard/blob/main
 - Workflow-level `permissions:` set to `contents: read` (or `read-all`).
 - Per-job `permissions:` blocks declaring only the minimum write scope each job actually needs.
 
-This is exactly the pattern the MCOP-Framework-2.0 workflows follow after PR #751 and PR #(this one). However, Scorecard's heuristic **also emits a finding for any `contents: write` declaration**, regardless of whether the use is legitimate. Those findings are documented per-workflow in the table below.
+This is exactly the pattern the MCOP-Framework-2.0 workflows follow. However, Scorecard's heuristic **also emits a finding for any `contents: write` declaration**, regardless of whether the use is legitimate. Those findings are documented per-workflow in the table below.
 
 ### Per-alert justification
 
@@ -24,22 +24,22 @@ This is exactly the pattern the MCOP-Framework-2.0 workflows follow after PR #75
 |---|---|---|---|
 | [#9](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/9) | `.github/workflows/publish-npm.yml` | Immutable-safe npm Release lifecycle: reconcile state → create draft → upload and digest-check both SBOMs → publish → verify final assets. | Required to satisfy PARP/MCOP invariant #4 (SBOM/CI integrity) without mutating a published immutable Release. Exact published releases are preserved, mismatches are rejected, and only incomplete drafts are recreated. Workflow-level scope is `contents: read`; only the publish job carries write capability. |
 | [#10](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/10) | `.github/workflows/publish-pypi.yml` | Immutable-safe PyPI Release lifecycle: reconcile state → create draft with SBOMs → publish → verify final assets. | GitHub has no narrower "release assets" scope. Exact published releases are preserved, mismatches are rejected, and only incomplete drafts are recreated. Workflow-level scope is `contents: read`; build and TestPyPI jobs have minimum scopes; only the final publish-pypi job carries the write capability. |
-| [#44](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/44) | `.github/workflows/auto-close-bot-prs.yml` | `github.rest.git.deleteRef` on the head branch of each closed bot PR. | GitHub's permission model has no narrower "delete refs" scope. The job only operates on a hard-coded bot prefix regex (`^(bolt|palette|jules)\//i`) and explicitly skips allowlisted bots (Dependabot, Renovate, etc.). |
+| #44 | `.github/workflows/auto-close-bot-prs.yml` | PR closure only. | Branch deletion moved to the separate stale-branch cleanup. |
 | [#45](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/45) | `.github/workflows/delete-merged-branches.yml` | `github.rest.git.deleteRef` on the merged PR's head branch — the entire purpose of the workflow. | The job explicitly refuses to delete the repository default branch (script line 22-25). Blast radius is one ref per invocation, only on `pull_request.closed` with `merged == true`. |
 | [#46](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/46) | `.github/workflows/delete-stale-bot-branches.yml` | `gh api -X DELETE repos/$REPO/git/refs/heads/$branch` on stale bot branches matching a hard-coded pattern list. | Restricts targets to a narrow allowlist, skips protected branches, skips branches with open PRs, and requires >30 days of inactivity. `dry_run` default is `'true'` on manual dispatch. |
-| [#47](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/47) | `.github/workflows/release-drafter.yml` | `release-drafter/release-drafter` action (SHA-pinned, v7.3.1) creating/updating draft Release objects. | These are the documented minimum permissions for the action (see the [`release-drafter` README](https://github.com/release-drafter/release-drafter#permissions)). Workflow-level scope is `contents: read`. |
+| [#47](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/47) | `.github/workflows/release-drafter.yml` | `release-drafter/release-drafter` action (SHA-pinned) creating/updating draft Release objects. | These are the documented minimum permissions for the action (see the [`release-drafter` README](https://github.com/release-drafter/release-drafter#permissions)). Workflow-level scope is `contents: read`. |
 | ~~[#48](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/48)~~ | ~~`.github/workflows/positive-resonance-ledger.yml`~~ | Resolved by [PR #751](https://github.com/Kuonirad/MCOP-Framework-2.0/pull/751) — `contents: write` moved from workflow level to job level. | — |
 
 ### Dismissal procedure (maintainer-only)
 
-After this PR is merged and the inline justifications are visible in `main`, the six informational alerts can be closed with `dismissed_reason: "won't fix"` using the included script:
+After this PR is merged and the inline justifications are visible in `main`, the five informational alerts can be closed with `dismissed_reason: "won't fix"` using the included script:
 
 ```bash
 # Requires a personal access token with `security_events: write` scope.
 # (The same scope that's used to read the Code Scanning queue.)
 export GITHUB_TOKEN=<your fine-grained PAT with security_events:write>
 
-# Dismisses all 6 informational TokenPermissionsID alerts with the
+# Dismisses all 5 informational TokenPermissionsID alerts with the
 # PARP justification comment pointing at this document.
 bash scripts/scorecard-dismiss-informational.sh
 ```
@@ -48,7 +48,7 @@ The script body is at [`scripts/scorecard-dismiss-informational.sh`](../scripts/
 
 ```bash
 #!/usr/bin/env bash
-# scripts/scorecard-dismiss-informational.sh — dismiss the 6 informational
+# scripts/scorecard-dismiss-informational.sh — dismiss the 5 informational
 # Scorecard TokenPermissionsID alerts after their inline justifications have
 # landed in main. Run after merging the PR that introduces this script.
 
@@ -63,7 +63,7 @@ why no narrower scope exists in GitHub's permission model.
 EOM
 )"
 
-for alert in 9 10 44 45 46 47; do
+for alert in 9 10 45 46 47; do
   echo "Dismissing alert #${alert}…"
   gh api \
     -X PATCH "/repos/${REPO}/code-scanning/alerts/${alert}" \
@@ -155,14 +155,14 @@ Re-open or re-evaluate when wry/tauri ship a gtk4 / webkit6 stack that can pull 
 
 ## OSSF Scorecard — owner-only repository settings (cannot fix via code)
 
-Two open alerts cannot be addressed by code changes because they depend on repository-level settings only the repository owner can modify:
+On 2026-12-09 the GitHub branch endpoint reported `protected: true` and 11 required status-check contexts for non-admins. The active `main` ruleset specifies status checks, deletion protection and force-push protection. It has no pull-request review rule. The public branch view omits classic reviewer counts and administrator bypass settings. An administrator can inspect the full policy with `gh api repos/Kuonirad/MCOP-Framework-2.0/branches/main/protection`. The following historical findings identify controls to verify.
 
 | Alert | Rule | Required setting |
 |---|---|---|
 | [#7](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/7) | `BranchProtectionID` | Branch protection on `main` with required reviewers + required status checks. **Set under** Repo Settings → Branches → Branch protection rules → `main`. |
 | [#27](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/27) | `CodeReviewID` | Required code review before merge (also under branch protection). |
 
-Both will be re-evaluated on the next Scorecard run after the maintainer enables those settings; no code change is needed (or possible) from this side of the boundary.
+Compare the effective policy with the next Scorecard run before marking either finding resolved.
 
 ---
 

@@ -113,8 +113,15 @@ async function collectLiveTelemetry(targets = DEFAULT_TARGETS) {
     try {
       const registry = await fetchJson(target.registryUrl);
       if (target.ecosystem === 'npm') {
-        const downloads = target.downloadsUrl ? await fetchJson(target.downloadsUrl) : null;
-        packages.push(normalizeNpmRegistry(target, registry, downloads));
+        const record = normalizeNpmRegistry(target, registry, null);
+        if (target.downloadsUrl) {
+          try {
+            record.downloads = normalizeNpmRegistry(target, registry, await fetchJson(target.downloadsUrl)).downloads;
+          } catch (error) {
+            record.limitations.push(`Download count unavailable: ${error.message}`);
+          }
+        }
+        packages.push(record);
       } else if (target.ecosystem === 'pypi') {
         packages.push(normalizePyPiRegistry(target, registry));
       }
@@ -122,9 +129,9 @@ async function collectLiveTelemetry(targets = DEFAULT_TARGETS) {
       packages.push({
         ecosystem: target.ecosystem,
         packageName: target.packageName,
-        published: false,
+        published: null,
         latestVersion: null,
-        versionCount: 0,
+        versionCount: null,
         latestPublishedAt: null,
         downloads: null,
         limitations: [`Registry lookup failed: ${error.message}`],

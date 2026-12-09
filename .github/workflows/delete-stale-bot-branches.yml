@@ -33,11 +33,9 @@ jobs:
     #   from a compromised manual trigger.
     #   See docs/SECURITY-POSTURE-NOTES.md for the full PARP justification.
     permissions:
+      pull-requests: read
       contents: write   # required for git refs DELETE (informational alert #46)
     steps:
-      - name: Setup GitHub CLI
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
       - name: Delete bot-prefixed branches older than threshold
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,7 +92,7 @@ jobs:
               # Skip if any OPEN PR has this branch as its head — never
               # delete a branch with active review work.
               open_prs=$(gh api "repos/$REPO/pulls?state=open&head=$(echo "$REPO" | cut -d/ -f1):$branch" \
-                --jq 'length' 2>/dev/null || echo "0")
+                --jq 'length')
               if [ "$open_prs" != "0" ]; then
                 echo "SKIP: $branch (has $open_prs open PR(s))"
                 skipped=$((skipped + 1))

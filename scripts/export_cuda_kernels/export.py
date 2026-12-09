@@ -119,6 +119,11 @@ def export(out_dir: Path, *, backend: str, fp_variant: str, seed: int) -> dict[s
         path = out_dir / f"mcop_{op}.onnx"
         if backend == "reference":
             path.write_bytes(_reference_onnx_blob(op, fp_variant, seed))
+        elif backend == "onnx":
+            if fp_variant != "fp32":
+                raise ValueError("The benchmark graphs require --fp-variant fp32")
+            from benchmark_models import write_model
+            write_model(op, path)
         elif backend == "pytorch":  # pragma: no cover
             _pytorch_export(op, path, fp_variant)
         else:
@@ -137,8 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--backend",
         default="reference",
-        choices=("reference", "pytorch"),
-        help="reference = deterministic CI placeholders; pytorch = real export",
+        choices=("reference", "pytorch", "onnx"),
+        help="reference = deterministic CI placeholders; pytorch = export smoke test; onnx = executable FP32 benchmark kernels",
     )
     parser.add_argument("--fp-variant", default="fp16", choices=("fp16", "int8", "fp32"))
     parser.add_argument("--seed", type=int, default=0xC0FFEE, help="Deterministic seed for the reference backend")

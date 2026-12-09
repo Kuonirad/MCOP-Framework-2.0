@@ -583,7 +583,7 @@ run_proof_gates() {
   run_pnpm_script_required "build"
 
   # npm CLI bulk advisories (pnpm 9 audit hits retired registry 410 endpoints)
-  run_cmd "npm audit high+" npm audit --audit-level=high
+  run_cmd "npm audit high+" pnpm run deps:audit
 
   if has_pnpm_script "sbom"; then
     run_cmd "pnpm script: sbom" pnpm run sbom

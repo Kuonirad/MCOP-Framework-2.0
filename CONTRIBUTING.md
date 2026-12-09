@@ -93,10 +93,10 @@ replay the failure.
 ## 🛠️ Development setup
 
 The repository uses **pnpm@9.15.0** (pinned via `packageManager` in
-`package.json`) and recommends **Node.js 22.23.1** via `.nvmrc`. CI and release
+`package.json`) and recommends **Node.js 22.23.3** via `.nvmrc`. CI and release
 builds exercise that exact runtime for determinism. Desktop packager hosts may
 use any Node version in `>=22.22.3 <25`; the installed desktop application
-ships its own verified Node 22.23.1 sidecar and does not use the host runtime.
+ships its own verified Node 22.23.3 sidecar and does not use the host runtime.
 The Python surface targets **3.11+**.
 
 ```bash
@@ -105,7 +105,7 @@ git clone https://github.com/<YOUR_USER>/MCOP-Framework-2.0.git
 cd MCOP-Framework-2.0
 
 # Activate the pinned Node version (recommended: nvm or Volta)
-nvm use                              # picks 22.23.1 from .nvmrc
+nvm use                              # picks 22.23.3 from .nvmrc
 
 # Activate pnpm via corepack (first time only)
 corepack enable
@@ -561,7 +561,7 @@ fix(stigmergy): bound circular buffer reads to active capacity
 - Pin all GitHub Actions to a SHA, not a tag.
 - Direct dependency upgrades go through `pnpm deps:check` first; any
   high+ advisory must be triaged in the PR body.
-- Reproduce supply-chain reports against `pnpm audit --audit-level=high`
+- Reproduce supply-chain reports against `pnpm run deps:audit`
   before claiming "no impact".
 
 See [SECURITY.md](./SECURITY.md) for the responsible-disclosure process.

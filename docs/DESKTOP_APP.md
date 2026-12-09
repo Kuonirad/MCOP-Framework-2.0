@@ -37,7 +37,7 @@ steps that match the scripts in-tree:
    AppImage `linuxdeploy` never walks musl `.node` binaries on a glibc host.
 3. **Prepare the Node sidecar** with
    [`scripts/desktop/prepare-node-runtime.mjs`](../scripts/desktop/prepare-node-runtime.mjs):
-   download the official Node **22.23.1** archive for the Rust target via `curl`
+   download the official Node **22.23.3** archive for the Rust target via `curl`
    from `https://nodejs.org/dist/` only, verify the archive SHA-256 against a
    compile-time pin sourced from Node's published `SHASUMS256.txt`, and verify
    the extracted executable against its separate compile-time binary pin.
@@ -62,7 +62,7 @@ CDN; those scripts must never inherit a privileged native bridge.
 
 The installed runtime never reads the host `PATH` for Node or pnpm. Build hosts
 may use Node `>=22.22.3 <25`; CI, containers, and the bundled runtime stay pinned
-to 22.23.1.
+to 22.23.3.
 
 The application identity is `ai.kullailabs.mcop`. The Windows bundle publisher
 metadata is `KullAI Labs`, and the WiX upgrade code is fixed in the release

@@ -12,6 +12,7 @@ name: CUDA Substrate Smoke
 # invariants drifts on `ubuntu-latest`, even without a GPU.
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -39,22 +40,22 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup project environment
         uses: ./.github/actions/setup-project
         with:
-          node-version: 22.23.1
+          node-version: 22.23.3
 
       - name: Run CUDA hardware-layer regression
         env:
           MCOP_ENABLE_CUDA: ${{ matrix.enable-cuda }}
-        run: pnpm test -- --testPathPatterns="cuda" --runInBand
+        run: pnpm exec jest --testPathPatterns="cuda" --runInBand
 
       - name: Run proteome substrate regression
         env:
           MCOP_ENABLE_CUDA: ${{ matrix.enable-cuda }}
-        run: pnpm test -- --testPathPatterns="proteome" --runInBand
+        run: pnpm exec jest --testPathPatterns="proteome" --runInBand
 
       - name: Run CUDA op-sharded benchmark harness (smoke)
         env:
@@ -78,7 +79,7 @@ jobs:
 
       - name: Upload benchmark artifacts
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cuda-substrate-smoke-${{ matrix.enable-cuda }}
           path: |
@@ -86,3 +87,22 @@ jobs:
             docs/benchmarks/arc_ls20.json
           if-no-files-found: warn
           retention-days: 7
+
+  cuda-parity:
+    name: Six-kernel CUDA parity
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.MCOP_GPU_CI == 'true'
+    runs-on: [self-hosted, linux, x64, mcop-cuda]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare CUDA output with JavaScript reference fixtures
+        run: python3 scripts/export_cuda_kernels/verify.py --provider CUDAExecutionProvider > cuda-parity.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cuda-parity
+          path: cuda-parity.json
+          if-no-files-found: error

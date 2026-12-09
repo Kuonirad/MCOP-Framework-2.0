@@ -36,7 +36,6 @@ docker-compose*.yml              @Kuonirad
 # ---------------------------------------------------------------------
 package.json                     @Kuonirad
 pnpm-lock.yaml                   @Kuonirad
-package-lock.json                @Kuonirad
 packages/core/package.json       @Kuonirad
 packages/core/package-lock.json  @Kuonirad
 .npmrc                           @Kuonirad
