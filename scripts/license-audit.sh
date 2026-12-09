@@ -119,6 +119,9 @@ echo "==> license-audit: README.md license markers"
 require_grep "README.md" "Apache License 2.0" "README.md names the Apache License 2.0"
 require_grep "README.md" "NOTICE.md" "README.md links NOTICE.md"
 
+require_grep "docs/DUE_DILIGENCE_REGISTER.md" "Apache-2.0" "due-diligence register identifies the current license"
+require_not_grep "docs/DUE_DILIGENCE_REGISTER.md" "Additional Use Grant" "due-diligence register omits superseded use restrictions"
+
 echo "==> license-audit: public/llms.txt advertises the live license"
 require_grep "public/llms.txt" "Apache-2.0" "public/llms.txt advertises Apache-2.0"
 require_not_grep "public/llms.txt" "- License: MIT" "public/llms.txt does not advertise stale MIT"

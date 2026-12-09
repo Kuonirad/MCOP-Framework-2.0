@@ -10,11 +10,11 @@
 # - pnpm (via Corepack) is the canonical package manager for this repo
 
 # Base image is pinned by digest for reproducibility; update NODE_IMAGE intentionally.
-# Node 22.23.1 matches `.nvmrc`, README quick-start, and CI; it is the
+# Node 22.23.3 matches `.nvmrc`, README quick-start, and CI; it is the
 # deterministic runtime selected from the broader desktop packager host range.
 # This closes the Phase I Node runtime drift recorded in
 # docs/audits/audit-execution-ledger-2026-05-v2.md.
-ARG NODE_IMAGE=node:22.23.1-bookworm-slim@sha256:53ada149d435c38b14476cb57e4a7da73c15595aba79bd6971b547ceb6d018bf
+ARG NODE_IMAGE=node:22.23.3-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
 
 # =============================================================================
 # Stage 0: Base — activates the pnpm version declared in package.json#packageManager

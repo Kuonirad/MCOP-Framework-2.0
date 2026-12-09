@@ -27,14 +27,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup project environment without install
         uses: ./.github/actions/setup-project
         with:
-          node-version: 22.23.1
+          node-version: 22.23.3
           install-deps: 'false'
           enable-cache: 'false'
 
@@ -50,4 +50,4 @@ jobs:
           CHANGED_FILES_FILE: changed-files.txt
         run: |
           printf '%s' "$PR_BODY" > pr-body.txt
-                      PR_BODY_FILE=pr-body.txt node scripts/verify-pr-checklist.mjs
+          PR_BODY_FILE=pr-body.txt node scripts/verify-pr-checklist.mjs

@@ -48,7 +48,7 @@ lint:
 
 # Run security audit
 audit:
-    pnpm audit --audit-level=high
+    pnpm run deps:audit
 
 # Fast benchmark smoke gate
 bench:
