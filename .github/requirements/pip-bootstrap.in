@@ -4,5 +4,5 @@
 pip==26.2.1
 build==1.5.0
 colorama==0.4.6; sys_platform == 'win32'
-setuptools==84.0.0
+setuptools==84.1.0
 wheel==0.48.0
