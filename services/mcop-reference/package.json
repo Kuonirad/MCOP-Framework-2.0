@@ -1,0 +1,9 @@
+{
+  "name": "mcop-reference",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare-data": "node prepare.cjs",
+    "test": "node --test test.cjs"
+  }
+}
