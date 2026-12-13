@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 
 const GREEN = '\x1b[0;32m';
 const YELLOW = '\x1b[1;33m';
@@ -34,13 +34,15 @@ function main() {
   const commits6Mo = parseInt(runCmd('git log --since="6 months ago" --oneline | wc -l'), 10) || 0;
   const commitsPerDay = commits6Mo / 180;
 
-  let vulnerabilities = 0;
-  try {
-    const auditOutput = runCmd('npm audit --json 2>/dev/null');
-    vulnerabilities = JSON.parse(auditOutput).metadata.vulnerabilities.total || 0;
-  } catch {
-    // audit unavailable
-  }
+  // pnpm exits with status 1 for advisories and for a failed registry lookup.
+  // Only an actual audit report can contribute a security score.
+  const audit = spawnSync('pnpm', ['--silent', 'run', 'deps:audit', '--json'], {
+    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+  });
+  const report = JSON.parse(audit.stdout || '{}');
+  const counts = report.metadata?.vulnerabilities;
+  if (!counts) throw new Error('Dependency audit unavailable. Eco-fitness score withheld.');
+  const vulnerabilities = Object.values(counts).reduce((total, count) => total + count, 0);
   const securityScore = Math.max(0, 10 - vulnerabilities * 0.5);
 
   const authorsRaw = runCmd('git log --all --format="%aN"').split('\n').filter(Boolean);
