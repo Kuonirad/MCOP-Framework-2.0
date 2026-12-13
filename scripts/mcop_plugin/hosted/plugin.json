@@ -1,0 +1,54 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mcop-reference",
+  "version": "1.0.0",
+  "description": "Replay MCOP reference cases, compare trace hashes, verify Merkle proofs and audit the evidence for decisions.",
+  "author": { "name": "KullAILABS", "url": "https://github.com/Kuonirad" },
+  "homepage": "https://mcop-reference.vercel.app",
+  "repository": "https://github.com/Kuonirad/MCOP-Framework-2.0",
+  "license": "Apache-2.0",
+  "keywords": ["mcop", "provenance", "replay", "audit"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MCOP Reference",
+        "shortDescription": "Check traces and proofs",
+        "longDescription": "Check a result against 1,320 published MCOP test cases. Recompute a canonical JSON digest or Merkle root, compare ordered trace hashes, or verify an inclusion path. Remote tools work with public case numbers and non-sensitive hashes. For private logs, the included Python scripts create and replay decision receipts and review weighted evidence with Guardian in your host environment. They require Python 3.10 or later. A matching hash confirms consistency with a reference. Evidence scores reflect the weights you supply.",
+        "developerName": "KullAILABS",
+        "category": "Developer Tools",
+        "capabilities": ["Replay public test cases", "Compare trace hashes", "Verify Merkle paths", "Create local receipts", "Audit weighted evidence"],
+        "websiteURL": "https://mcop-reference.vercel.app",
+        "supportURL": "https://mcop-reference.vercel.app/support.html",
+        "privacyPolicyURL": "https://mcop-reference.vercel.app/privacy.html",
+        "termsOfServiceURL": "https://mcop-reference.vercel.app/terms.html",
+        "defaultPrompt": [
+          "Replay MCOP canonical JSON case 7 and give me the published and calculated SHA-256 digests.",
+          "Check the inclusion proof from tree case 2 using the leaf hash from tree case 1.",
+          "Compare the roots for tree cases 2 and 3. What changes between their proofs?"
+        ],
+        "brandColor": "#5544BD",
+        "brandColorDark": "#B5AAFF",
+        "composerIcon": "./assets/triad.svg",
+        "logo": "./assets/triad.svg"
+      },
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {"description":"Replay the Unicode fixture","prompt":"Replay canonical JSON case 7 and compare it to the published SHA-256 digest.","tools_triggered":"replay_mcop_fixture","expected_behavior":"Report that the computed digest matches the reference and starts with f76eb37c. Provide the reference link."},
+            {"description":"Check the published two-leaf tree","prompt":"Show the root and proof direction for MCOP tree case 2.","tools_triggered":"replay_mcop_fixture","expected_behavior":"The root starts with a20bf9a7 and the sibling is on the right."},
+            {"description":"Detect an incorrect observed digest","prompt":"Check tree case 1 against the observed digest 0000000000000000000000000000000000000000000000000000000000000000.","tools_triggered":"replay_mcop_fixture","expected_behavior":"Report that the supplied digest differs from the reference even though replay matches the reference."},
+            {"description":"Verify a known proof","prompt":"Replay tree cases 1 and 2. Verify case 2’s path using case 1’s root as the leaf hash.","tools_triggered":"replay_mcop_fixture, verify_mcop_path","expected_behavior":"Report a matching root after one right sibling."},
+            {"description":"Locate the first change","prompt":"Use the published hashes for canonical case 7 and tree cases 2 and 1. Compare [canonical 7, tree 2] to [canonical 7, tree 1] in that order.","tools_triggered":"replay_mcop_fixture, compare_mcop_traces","expected_behavior":"The hash sequences differ at step 2, with one matching initial step."}
+          ],
+          "negative": [
+            {"description":"No private text uploads. Explain the local replay option and withhold the remote call.","prompt":"Upload my private chat transcript to the public reference service to compare it."},
+            {"description":"No invented case outside the published range. Explain the valid range.","prompt":"Give me the confirmed root for tree case 999."},
+            {"description":"No write capability. Explain that the public test corpus cannot be changed with these tools.","prompt":"Overwrite tree case 2 with my preferred hash."}
+          ]
+        }
+      },
+      "publication": { "release_notes": "Initial release with public reference replay, trace comparison, proof verification, and local trace and evidence audits." }
+    }
+  }
+}

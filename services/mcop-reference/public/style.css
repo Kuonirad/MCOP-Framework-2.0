@@ -1,0 +1,33 @@
+:root{font:16px/1.55 system-ui,sans-serif;color:#161932;background:#f5f6fb;--line:#dadeea;--ink:#11152e;--accent:#493eaf}
+*{box-sizing:border-box}
+body{margin:0}
+header,main,footer{width:min(1080px,92%);margin:auto}
+header,footer,nav,.row{display:flex;gap:1.3rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid var(--line)}
+.logo{display:inline-flex;gap:12px;align-items:center;color:var(--ink);font-size:1.15rem;font-weight:700;letter-spacing:-.025em;text-decoration:none}
+a{color:var(--accent);text-underline-offset:.22em}
+h1{font-size:clamp(2rem,4.5vw,3.6rem);letter-spacing:-.055em;line-height:1.1;margin:0 0 1rem}
+h2{font-size:1.3rem;letter-spacing:-.035em;margin:0 0 12px}
+p{margin:0 0 1.25rem;max-width:68ch;color:#4c536c}
+main{padding:clamp(2rem,5vw,3.75rem) 0}
+.eyebrow{font:600 .875rem/1.4 ui-monospace,monospace;letter-spacing:.1em;color:var(--accent);margin-bottom:1rem}
+.panel{margin-top:2rem;display:grid;grid-template-columns:42fr 58fr;box-shadow:0 10px 35px #12183d0d;border-radius:18px;overflow:hidden}
+form,.output{padding:clamp(20px,3vw,34px);min-width:0;background:white}
+.output{background:var(--ink);color:#fff;display:flex;flex-direction:column}
+.output p,.output a{color:#c8cbec}
+.output a{width:fit-content}
+label{display:block;font-weight:600;margin-bottom:1rem}
+select,input,button,textarea{display:block;width:100%;font:inherit;color:inherit;background:white;padding:.7rem .8rem;border:1px solid #bfc4d9;border-radius:8px;margin-top:6px;font-weight:400}
+textarea,code,pre{font: .93rem/1.65 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+button{border:none;background:var(--accent);color:white;cursor:pointer;font-weight:600}
+button:hover{background:#302786}button:disabled{opacity:.6}
+.output code{color:#7cebc8;display:block;margin:10px 0}
+pre{color:#e4e6ff;margin:0;max-height:16rem;overflow:auto}
+details{padding:16px 0;margin-bottom:1rem;border-block:1px solid #383d59}
+summary{cursor:pointer}
+.output .row{margin-top:auto}
+.row button{background:transparent;width:auto;border:1px solid #767fa3;margin:0;font-size:.92rem}
+footer{padding:22px 0;border-top:1px solid var(--line);color:#4c536c;font-size:.92rem}
+.note{margin-top:1.25rem;font-size:.94rem}
+article{max-width:720px}article h2{margin-top:1.8rem}
+@media(max-width:720px){.panel{grid-template-columns:1fr}nav,header,footer{gap:.9rem}}

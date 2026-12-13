@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCOP Reference · KullAILABS</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/triad.svg"></head>
+<body><header><a class="logo" href="/"><img src="/triad.svg" alt="" width="42" height="42">MCOP Reference</a>
+<nav><a href="https://github.com/Kuonirad/MCOP-Framework-2.0">Source</a><a href="/privacy.html">Privacy</a><a href="/support.html">Support</a></nav></header>
+<main><div class="eyebrow">KULLAILABS / MCOP FRAMEWORK</div>
+<h1>Verify a result against MCOP</h1>
+<p>Replay one of 1,320 published test cases, compare two sequences of hashes or check a Merkle inclusion proof.</p>
+<section class="panel"><form id="check">
+<label>Check<select id="action"><option value="replay_mcop_fixture">Replay a reference case</option><option value="compare_mcop_traces">Compare trace hashes</option><option value="verify_mcop_path">Verify an inclusion proof</option></select></label>
+<div id="fields"></div><button id="run" type="submit">Run check</button>
+</form>
+<section class="output" aria-live="polite"><h2 id="title">Reference result</h2><p id="summary">Loading the published example…</p><code id="hash"></code>
+<details><summary>Result JSON</summary><pre id="result"></pre></details>
+<div class="row"><a id="source" href="https://github.com/Kuonirad/MCOP-Framework-2.0/tree/main/tests/parity">View reference</a><button id="copy" type="button">Copy result</button></div></section></section>
+<p class="note">Only enter public case numbers and non-sensitive hashes. Keep original records and evidence on your device. A match checks consistency with the supplied reference.</p>
+</main>
+<footer><span>MCOP Reference · KullAILABS</span><nav><a href="/walkthrough.html">Walkthrough</a><a href="/support.html">MCP setup</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer>
+<script src="/app.js"></script></body></html>

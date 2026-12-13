@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Support · MCOP Reference · KullAILABS</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/triad.svg"></head>
+<body><header><a class="logo" href="/"><img src="/triad.svg" alt="" width="42" height="42">MCOP Reference</a>
+<nav><a href="https://github.com/Kuonirad/MCOP-Framework-2.0">Source</a><a href="/privacy.html">Privacy</a><a href="/support.html">Support</a></nav></header>
+<main><article><h1>Setup and support</h1>
+<p>MCOP Reference by KullAILABS provides three read-only tools over Streamable HTTP. The MCP endpoint requires no sign-in. Copy the address below into an MCP client that supports public HTTPS servers.</p>
+<p><code id="endpoint">/mcp</code></p>
+<h2>Try a known result</h2>
+<p>Ask to replay Merkle tree case 2. The client should use <code>replay_mcop_fixture</code> and return the following SHA-256 root.</p>
+<p><code>a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a</code></p>
+<p>Use <code>compare_mcop_traces</code> to find the first different step in two sequences of trace hashes. Use <code>verify_mcop_path</code> with the already hashed leaf and its sibling hashes, ordered from the leaf toward the root. Keep the source events private.</p>
+<h2>Get help</h2>
+<p>For help, email <a href="mailto:kevin@kullailabs.com">kevin@kullailabs.com</a> or <a href="https://github.com/Kuonirad/MCOP-Framework-2.0/issues">open an issue on GitHub</a>. Include the public case number and expected result. Never post private data, secrets or account codes.</p>
+<script>document.getElementById('endpoint').textContent=location.origin+'/mcp'</script>
+</article></main>
+<footer><span>MCOP Reference · KullAILABS</span><nav><a href="/support.html">MCP setup</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer>
+</body></html>

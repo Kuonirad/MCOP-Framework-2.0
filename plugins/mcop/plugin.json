@@ -1,0 +1,39 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mcop",
+  "version": "1.0.0",
+  "description": "Replay ordered decisions with the MCOP deterministic triad and check the evidence behind claims with MCOP Guardian.",
+  "author": {
+    "name": "KullAILABS",
+    "url": "https://github.com/Kuonirad"
+  },
+  "homepage": "https://github.com/Kuonirad/MCOP-Framework-2.0",
+  "repository": "https://github.com/Kuonirad/MCOP-Framework-2.0",
+  "license": "Apache-2.0",
+  "keywords": ["mcop", "provenance", "evidence", "replay"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MCOP Framework",
+        "shortDescription": "Audit decisions and evidence",
+        "longDescription": "Create a hash receipt for a sequence of decisions. Replay the same events against a saved receipt to locate the first change. Check claims against user-supplied evidence weights with MCOP Guardian and flag gaps or contradictions for review. The bundled scripts run in your host environment with Python 3.10 or later. They require no MCOP account or network access. A match checks consistency, and a grounding score reflects supplied weights. Neither establishes the truth of a claim.",
+        "developerName": "KullAILABS",
+        "category": "Developer Tools",
+        "capabilities": ["Create trace receipts", "Locate changes in a replay", "Audit weighted evidence"],
+        "websiteURL": "https://github.com/Kuonirad/MCOP-Framework-2.0",
+        "privacyPolicyURL": "https://github.com/Kuonirad/MCOP-Framework-2.0/blob/c742ac0bce60c455af1812ad00b6f82cbe9eaa46/plugins/mcop/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/Kuonirad/MCOP-Framework-2.0/blob/main/LICENSE",
+        "supportURL": "https://github.com/Kuonirad/MCOP-Framework-2.0/issues",
+        "brandColor": "#5544BD",
+        "brandColorDark": "#B5AAFF",
+        "composerIcon": "./assets/triad.svg",
+        "logo": "./assets/triad.svg",
+        "defaultPrompt": [
+          "Create an MCOP receipt for two steps. Build passed, so stage it. Smoke tests failed, so pause the rollout.",
+          "Replay my event log against this MCOP receipt and identify the first difference.",
+          "Audit the claim that the build is ready. The test log supports it at 0.8, but the deployment log contradicts it."
+        ]
+      }
+    }
+  }
+}
