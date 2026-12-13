@@ -54,7 +54,7 @@ cp services/revenue/.env.example services/revenue/.env
 docker compose -f services/revenue/compose.yaml up --build -d
 ```
 
-Compose includes API and recovery worker, restart policies, and a shared persistent volume. The host port is bound to loopback. Put your HTTPS reverse proxy in front of it. This container workflow is supplied but has not been executed in the authoring environment.
+Compose includes API and recovery worker, restart policies, and a shared persistent volume. The host port is bound to loopback. Put your HTTPS reverse proxy in front of it. The Workflow Reports check builds both containers on an isolated runner and uses demo mode to generate and verify a sample report. It requires no Stripe account.
 
 Before accepting real payments:
 

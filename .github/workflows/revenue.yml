@@ -1,0 +1,56 @@
+name: Workflow Reports
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/revenue.yml'
+      - 'services/revenue/**'
+      - 'mcop_package/mcop/**'
+      - 'tests/parity/reasoningReceipts.golden.json'
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    name: Report tests and Docker demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Test the reports, triad and receipt parity
+        env:
+          PYTHONPATH: mcop_package:.
+        run: |
+          python -m pip install -r services/revenue/requirements.txt pytest==9.1.1
+          python -m pytest -q services/revenue/tests mcop_package/tests/test_flagship_triad.py mcop_package/tests/parity/test_reasoning_receipts_parity.py
+      - name: Build and exercise the demo on the runner
+        working-directory: services/revenue
+        run: |
+          set -euo pipefail
+          printf 'REVENUE_MODE=demo\n' > .env
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 120
+          docker compose exec -T worker python - <<'PY'
+          import httpx
+          from services.revenue.verify import verify
+
+          with httpx.Client(base_url='http://api:8080', timeout=20, trust_env=False) as client:
+              assert client.get('/health').raise_for_status().json() == {'mode': 'demo', 'status': 'ok'}
+              for path in ('/', '/app.js', '/style.css'):
+                  client.get(path).raise_for_status()
+              sample = client.get('/api/sample').raise_for_status().json()
+              order = client.post('/api/orders', json=sample).raise_for_status().json()
+              path = '/api/orders/' + order['id']
+              assert client.get(path).status_code == 404
+              client.headers['Authorization'] = 'Bearer ' + order['token']
+              assert client.post(path + '/checkout').raise_for_status().json()['demo'] is True
+              result = client.get(path).raise_for_status().json()
+              assert result['status'] == 'complete' and verify(result['report'])
+          PY
