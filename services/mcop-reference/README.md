@@ -4,7 +4,7 @@ This standalone Node function serves public test cases and read-only digest chec
 
 ## Reproduce
 
-In this directory use Node 22 or 24 to run `node prepare.mjs` then `node --test test.mjs`. The preparation step reads the repository fixtures, checks 1,000 canonical digests and 320 tree roots and proof paths, and writes the untracked `lib/vectors.json`. Do this before packaging. If the reference corpus changes, also update the source revision in `lib/tools.js` and pin new expected results.
+In this directory use Node 22 or 24 to run `node prepare.mjs` then `node --test reference-checks.mjs`. The preparation step reads the repository fixtures, checks 1,000 canonical digests and 320 tree roots and proof paths, and writes the untracked `lib/vectors.json`. Do this before packaging. If the reference corpus changes, also update the source revision in `lib/tools.js` and pin new expected results.
 
 The walkthrough MP4 is a deployment asset. The source tree contains its HTML page and full transcript. Before deploying, stage the video from the existing public release or a saved copy and verify the SHA-256 below. Run this from `services/mcop-reference` after source checks.
 
@@ -46,10 +46,10 @@ python3 -B mcop_package/tests/test_mcop_plugin.py
 python3 -B scripts/mcop_plugin/test_hosted.py
 python3 -B scripts/mcop_plugin/hosted_build.py
 node services/mcop-reference/prepare.mjs
-node --test services/mcop-reference/test.mjs
+node --test services/mcop-reference/reference-checks.mjs
 ```
 
-The connected archive is `dist/mcop-reference-1.0.0.zip`. The offline [MCOP Framework plugin](../../plugins/mcop/README.md) has its own release identity. The [connected manifest](../../scripts/mcop_plugin/hosted/plugin.json) includes five positive and three negative test cases. The walkthrough URL is entered separately on OpenAI Platform. Verify that its examples still match the release before submitting updates. Do not commit the deployment verification file.
+The connected archive is `dist/mcop-reference-1.0.0.zip`. The offline [MCOP Framework plugin](../../plugins/mcop/README.md) has its own release identity. The [connected manifest](./plugin/plugin.json) includes five positive and three negative test cases. The walkthrough URL is entered separately on OpenAI Platform. Verify that its examples still match the release before submitting updates. Do not commit the deployment verification file.
 
 ## Install the connected version locally in Codex
 
