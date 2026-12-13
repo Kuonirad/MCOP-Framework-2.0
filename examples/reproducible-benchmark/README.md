@@ -86,7 +86,7 @@ Output lands in `./examples/reproducible-benchmark/out/`.
 
 ### Option C — Host-only (no Docker)
 
-If you have Node 22.23.3 + pnpm 9.15.0 + Python 3.11 already installed:
+If you have Node 22.23.3 + pnpm 9.15.0 + Python 3.12 already installed:
 
 ```bash
 python3 -m venv .venv-benchmark
@@ -110,12 +110,12 @@ drifts from the committed snapshot.
 ```
 examples/reproducible-benchmark/
 ├── README.md                               # This file
-├── Dockerfile                              # Pinned Node 22.23.3 + pnpm 9.15.0 + Python 3.11
+├── Dockerfile                              # Pinned Node 22.23.3 + pnpm 9.15.0 + Python 3.12
 ├── compose.yml                             # One-line `docker compose up`
 ├── run-benchmark.sh                        # Container entrypoint — regenerate + verify
 ├── verify.sh                               # Byte-identity check + manifest emitter
 ├── requirements.txt                        # Python deps (jupyter, pandas, matplotlib)
-├── requirements.lock.txt                   # Hash-pinned Python 3.11 environment
+├── requirements.lock.txt                   # Hash-pinned Python 3.12 environment
 ├── Dockerfile.dockerignore                  # Allowlisted repo-root build context
 └── notebooks/
     └── reproduce-22700-ops.ipynb           # Self-certifying Jupyter notebook

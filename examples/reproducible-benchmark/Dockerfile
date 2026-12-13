@@ -18,16 +18,23 @@
 # Pinned Node 22.23.3 to match .nvmrc + the org blueprint.
 FROM node:22.23.3-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c AS toolchain
 
+# Bookworm's distro Python 3.11.2 is too old for the patched Soup Sieve.
+# Keep both stages on the same Debian release and pin both image digests.
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+COPY --from=toolchain /usr/local/bin/node /usr/local/bin/node
+COPY --from=toolchain /usr/local/lib/node_modules/corepack /usr/local/lib/node_modules/corepack
+RUN ln -s ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack
+
 ENV PNPM_VERSION=9.15.0 \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# Python 3.11 + jq (for manifest assembly) + git (for `git diff` byte-identity check).
+# jq assembles the manifest. Node uses the C++ runtime.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      python3 python3-pip python3-venv \
+      libstdc++6 \
       jq git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
