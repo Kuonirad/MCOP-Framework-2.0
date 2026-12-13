@@ -82,74 +82,30 @@ The script is **idempotent** — running it again on an already-dismissed alert 
 
 ---
 
-## OSSF Scorecard — `VulnerabilitiesID` (Tauri / wry GTK3 stack)
+## Desktop Rust dependencies and Code Scanning
 
-| Alert | Rule | Finding |
-|---|---|---|
-| [#30](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/30) | `VulnerabilitiesID` | OSV lists RUSTSEC INFO unmaintained gtk-rs **0.18** crates + glib **0.18.5** (RUSTSEC-2024-0429) + `proc-macro-error` pulled by the Tauri 2 Linux WebView (`webkit2gtk` / wry). |
+The previous WebView dependency graph included GTK 0.18, GLib 0.18.5 and
+`proc-macro-error`. That graph was associated with
+[Code Scanning alert 30](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/30)
+and [Dependabot alert 169](https://github.com/Kuonirad/MCOP-Framework-2.0/security/dependabot/169).
 
-### Why these cannot be version-bumped away
+The [desktop lockfile](../apps/desktop/src-tauri/Cargo.lock) now resolves GTK
+0.19.0 and GLib 0.22.11. The old `proc-macro-error` dependency is gone.
+All twelve exceptions for the previous stack have been retired from Cargo
+Audit and OSV Scanner. The Scorecard workflow uploads its original SARIF
+artifact directly to GitHub Code Scanning.
 
-| Advisory class | IDs | Blocker |
-|---|---|---|
-| gtk-rs GTK3 unmaintained | RUSTSEC-2024-0411 … 0420 | **No patched crates** on crates.io; gtk3-rs is archived. Upstream recommends gtk4-rs, which wry/tauri do not use yet ([wry#1435](https://github.com/tauri-apps/wry/issues/1435), [tauri#11928](https://github.com/tauri-apps/tauri/issues/11928)). |
-| glib unsoundness | RUSTSEC-2024-0429 / GHSA-wrw7-89jp-8q8g | Fixed only in **glib ≥ 0.20** (gtk4-rs). Cannot mix glib 0.20 with gtk 0.18. |
-| proc-macro-error unmaintained | RUSTSEC-2024-0370 | Transitive of `glib-macros` 0.18 only. |
+Run the same strict audit as the installer jobs from the repository root.
 
-### What we *did* fix
-
-| Class | Action |
-|---|---|
-| unic-* unmaintained (RUSTSEC-2025-0075/0080/0081/0098/0100) | Removed from the lockfile via `tauri-utils` → `urlpattern 0.6` patch (`apps/desktop/src-tauri/Cargo.toml`). |
-| Regression gate | Desktop CI runs `cargo audit --deny warnings` with the allowlist in [`apps/desktop/src-tauri/.cargo/audit.toml`](../apps/desktop/src-tauri/.cargo/audit.toml). |
-| Code Scanning noise | Scorecard SARIF is filtered by [`scripts/scorecard-filter-accepted-rust-vulns.mjs`](../scripts/scorecard-filter-accepted-rust-vulns.mjs) so **only non-allowlisted** OSV/RUSTSEC IDs open Code Scanning alerts. Raw Scorecard still publishes to scorecard.dev. |
-
-### Dismissal (after filter lands on `main`)
-
-```bash
-gh api -X PATCH /repos/Kuonirad/MCOP-Framework-2.0/code-scanning/alerts/30 \
-  -f state=dismissed \
-  -f dismissed_reason="won't fix" \
-  -f dismissed_comment="Accepted Tauri/wry GTK3 Linux WebView stack; no crates.io patch until gtk4. See docs/SECURITY-POSTURE-NOTES.md and apps/desktop/src-tauri/.cargo/audit.toml. Unic advisories fixed. SARIF filter prevents re-open for allowlisted IDs only."
+```sh
+cd apps/desktop/src-tauri
+cargo audit --deny warnings
 ```
 
-Or re-run Scorecard after the filter merge; a clean SARIF upload auto-closes the finding when no non-allowlisted RUSTSECs remain.
-
----
-
-## Dependabot — glib (Tauri / wry GTK3 stack)
-
-| Alert | Package | Advisory | Manifest |
-|---|---|---|---|
-| [#169](https://github.com/Kuonirad/MCOP-Framework-2.0/security/dependabot/169) | `glib` **0.18.5** | [GHSA-wrw7-89jp-8q8g](https://github.com/advisories/GHSA-wrw7-89jp-8q8g) / [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) | `apps/desktop/src-tauri/Cargo.lock` |
-
-### Why this cannot be version-bumped away
-
-Same blocker as Scorecard alert [#30](#ossf-scorecard--vulnerabilitiesid-tauri--wry-gtk3-stack):
-
-- Patched floor is **glib ≥ 0.20.0** (gtk4-rs line).
-- Desktop lockfile is pinned to the **gtk-rs 0.18** graph via `wry` → `webkit2gtk` → `gtk` / `gio` / `glib` (Linux WebView).
-- Mixing glib 0.20 into that graph is not possible on crates.io today; upstream migration is tracked at [wry#1474](https://github.com/tauri-apps/wry/issues/1474) and [tauri#12561](https://github.com/tauri-apps/tauri/issues/12561).
-
-### Controls already in place
-
-| Control | Location |
-|---|---|
-| cargo-audit allowlist | [`apps/desktop/src-tauri/.cargo/audit.toml`](../apps/desktop/src-tauri/.cargo/audit.toml) (`RUSTSEC-2024-0429`) |
-| OSV-Scanner ignore | [`apps/desktop/src-tauri/osv-scanner.toml`](../apps/desktop/src-tauri/osv-scanner.toml) |
-| Scorecard SARIF filter | [`scripts/scorecard-filter-accepted-rust-vulns.mjs`](../scripts/scorecard-filter-accepted-rust-vulns.mjs) |
-| Desktop packaging notes | [`docs/DESKTOP_APP.md`](DESKTOP_APP.md) |
-
-### Dismissal (Dependabot)
-
-```bash
-gh api -X PATCH /repos/Kuonirad/MCOP-Framework-2.0/dependabot/alerts/169 \
-  -f state=dismissed \
-  -f dismissed_reason=tolerable_risk \
-  -f dismissed_comment="Accepted: glib 0.18 forced by Tauri/wry webkit2gtk (gtk-rs 0.18). Fix needs glib>=0.20/gtk4 (wry#1474). Allowlisted in .cargo/audit.toml + osv-scanner.toml. See docs/SECURITY-POSTURE-NOTES.md."
-```
-
-Re-open or re-evaluate when wry/tauri ship a gtk4 / webkit6 stack that can pull glib ≥ 0.20.
+Investigate any new finding against the current dependency tree. GitHub's
+alert status is tracked separately from a local audit result. See the
+[desktop notes](DESKTOP_APP.md#rust-dependency-security) for the temporary
+plugin revision and the conditions for switching back to registry releases.
 
 ---
 

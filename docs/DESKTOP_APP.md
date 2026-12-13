@@ -151,8 +151,10 @@ Python sidecar also remain out of scope.
 
 | Class | Status |
 | --- | --- |
-| **urlpattern / unic-*** | **Fixed** — `Cargo.toml` patches `tauri-utils` to the post-`urlpattern 0.6` source so unmaintained `unic-*` crates leave the lockfile (icu_properties instead). Drop the git patch when crates.io ships that bump. |
-| **gtk-rs 0.18 / glib 0.18 / proc-macro-error** | **Tracked, not removable today** — required by wry/tauri Linux WebView (`webkit2gtk`). No patched gtk3 crates exist; glib ≥ 0.20 needs gtk4. Explicit ignores live in [`.cargo/audit.toml`](../apps/desktop/src-tauri/.cargo/audit.toml) with upstream links (wry#1435, tauri#11928). |
+| **URL and JSON parsing, cookies** | The desktop lockfile uses `url` 2.5.9, `serde_json` 1.0.157 and `cookie` 0.18.4. |
+| **Tauri utilities** | The published `tauri-utils` 2.11.1 uses `urlpattern` 0.6 and enables only the required `serde_with` macros. The older Git patch and unused `chrono` dependency have been removed. |
+| **Linux single-instance support** | The single-instance and deep-link plugins share the exact [Tauri plugin revision](https://github.com/tauri-apps/plugins-workspace/commit/f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58) from [upstream PR 3759](https://github.com/tauri-apps/plugins-workspace/pull/3759). Its zbus 6 migration replaces the unmaintained standalone `zvariant`, `zvariant_derive` and `zbus_names` crates. Switch both pins to compatible published versions once the migration ships. Keep blocking D-Bus calls out of the instance callback. |
+| **Linux WebView** | The lockfile uses `gtk` 0.19.0 and `glib` 0.22.11. The desktop audit runs without advisory exceptions, and GitHub Code Scanning receives the original Scorecard report. |
 
 ```bash
 cd apps/desktop/src-tauri && cargo audit --deny warnings
