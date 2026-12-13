@@ -141,6 +141,12 @@ jobs:
           # Universal Adapter Protocol v2.1 router defaults.
           MCOP_ENCODER_DIMS: "32"
           MCOP_MAX_TRACES: "256"
+          ARC_GAME_ID: ${{ inputs.game_id }}
+          ARC_STRATEGY: ${{ inputs.strategy }}
+          ARC_MAX_ACTIONS: ${{ inputs.max_actions }}
+          ARC_PLAYER_COLOR: ${{ inputs.player_color }}
+          ARC_SEED: ${{ inputs.seed }}
+          ARC_VERBOSE: ${{ inputs.verbose }}
           HOLOGRAPHIC_GOAL_COLOR: ${{ inputs.goal_color }}
           # ARC Prize compliance. 'competition'/'online' run only against
           # the official remote arcprize.org environment, so no game files
@@ -150,25 +156,21 @@ jobs:
           # restarts the current level, never the whole game.
           OPERATION_MODE: ${{ inputs.operation_mode }}
           ONLY_RESET_LEVELS: "true"
-        # GitHub Actions' default shell is `bash --noprofile --norc -eo
-        # pipefail`, which aborts the step the moment the pipeline
-        # fails. We need the post-pipe branch to run anyway so we can
-        # treat exit 130 (cancellation-flush from the SIGTERM handler in
-        # run_arcagi3_agent) as a warning instead of a hard failure --
-        # the artefact upload step depends on `result.json` always
-        # being on disk. The `|| status=...` idiom gates the failure
-        # without disabling `-e` for the rest of the script.
+        # Keep dispatch values out of the shell source. Pass each argument
+        # separately, including zero-valued optional colours and seeds.
+        shell: bash
         run: |
+          set -euo pipefail
+          args=("--strategy=$ARC_STRATEGY" "--max-actions=$ARC_MAX_ACTIONS")
+          if [[ -n "$HOLOGRAPHIC_GOAL_COLOR" ]]; then args+=("--goal-color=$HOLOGRAPHIC_GOAL_COLOR"); fi
+          if [[ -n "$ARC_PLAYER_COLOR" ]]; then args+=("--player-color=$ARC_PLAYER_COLOR"); fi
+          if [[ -n "$ARC_SEED" ]]; then args+=("--seed=$ARC_SEED"); fi
+          if [[ "$ARC_VERBOSE" == true ]]; then args+=(--verbose); fi
+
+          # Preserve partial results on cancellation and propagate other failures.
           status=0
-          python -m mcop_package.run_arcagi3_agent \
-            "${{ inputs.game_id }}" \
-            --strategy "${{ inputs.strategy }}" \
-            --max-actions "${{ inputs.max_actions }}" \
-            ${{ inputs.goal_color != '' && format('--goal-color {0}', inputs.goal_color) || '' }} \
-            ${{ inputs.player_color != '' && format('--player-color {0}', inputs.player_color) || '' }} \
-            ${{ inputs.seed != '' && format('--seed {0}', inputs.seed) || '' }} \
-            ${{ inputs.verbose && '--verbose' || '' }} \
-            | tee result.json || status=${PIPESTATUS[0]}
+          python -m mcop_package.run_arcagi3_agent "${args[@]}" -- "$ARC_GAME_ID" \
+            | tee result.json || status=$?
           if [ "$status" -eq 130 ]; then
             echo "::warning::agent flushed a partial result after cancellation (exit 130)"
             exit 0

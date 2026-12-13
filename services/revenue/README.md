@@ -18,7 +18,7 @@ From the repository root (Python 3.12 tested):
 ```bash
 python3 -m venv .venv-revenue
 . .venv-revenue/bin/activate
-python -m pip install -r services/revenue/requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r services/revenue/requirements.txt
 PYTHONPATH=mcop_package:. python -m uvicorn services.revenue.app:create_app --factory --host 127.0.0.1 --port 8080 --no-proxy-headers
 ```
 
@@ -77,10 +77,28 @@ Customer data persists until the operator deletes it; there is no automatic rete
 
 This is a rules-based report, not an LLM or semantic audit. It cannot prove that an answer is factual. MCOP hash-based encoding is used for provenance, not semantic similarity; repeated-task detection is exact string comparison. Memory is isolated per order rather than shared across customers. GPU, ARC challenge, research branches, and unrelated provider adapters are not executed during paid fulfillment.
 
+## Updating dependencies
+
+Edit the direct pins in `services/revenue/requirements.in` or `requirements-test.in`.
+Rebuild the corresponding lock on Python 3.12 with uv and review the version
+and hash changes before committing both files. The Docker image installs only
+the runtime lock. CI installs both locks in a single resolver pass.
+
+```bash
+cd services/revenue
+uv pip compile --universal --python-version 3.12 --generate-hashes --no-build -o requirements.txt requirements.in
+uv pip compile --universal --python-version 3.12 --generate-hashes --no-build -o requirements-test.txt requirements-test.in
+```
+
+To refresh transitive pins, add `--upgrade` to the compile command. When
+updating the base image, check the multi-platform digest for
+[`python:3.12-slim`](https://hub.docker.com/_/python/tags?name=3.12-slim)
+and run the Docker demo before merging.
+
 ## Tests
 
 ```bash
-python -m pip install pytest
+python -m pip install --require-hashes --only-binary=:all: -r services/revenue/requirements.txt -r services/revenue/requirements-test.txt
 PYTHONPATH=mcop_package:. python -m pytest services/revenue/tests mcop_package/tests/test_flagship_triad.py mcop_package/tests/parity/test_reasoning_receipts_parity.py -q
 ```
 

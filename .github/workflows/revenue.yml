@@ -28,7 +28,8 @@ jobs:
         env:
           PYTHONPATH: mcop_package:.
         run: |
-          python -m pip install -r services/revenue/requirements.txt pytest==9.1.1
+          python -m pip install --require-hashes --only-binary=:all: -r services/revenue/requirements.txt -r services/revenue/requirements-test.txt
+          python -m pip check
           python -m pytest -q services/revenue/tests mcop_package/tests/test_flagship_triad.py mcop_package/tests/parity/test_reasoning_receipts_parity.py
       - name: Build and exercise the demo on the runner
         working-directory: services/revenue

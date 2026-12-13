@@ -111,14 +111,19 @@ plugin revision and the conditions for switching back to registry releases.
 
 ## OSSF Scorecard — owner-only repository settings (cannot fix via code)
 
-On 2026-12-09 the GitHub branch endpoint reported `protected: true` and 11 required status-check contexts for non-admins. The active `main` ruleset specifies status checks, deletion protection and force-push protection. It has no pull-request review rule. The public branch view omits classic reviewer counts and administrator bypass settings. An administrator can inspect the full policy with `gh api repos/Kuonirad/MCOP-Framework-2.0/branches/main/protection`. The following historical findings identify controls to verify.
+The [2026-12-13 Scorecard run](https://github.com/Kuonirad/MCOP-Framework-2.0/actions/runs/49171980395)
+on `b279566` reported two separate review findings. The links below are historical
+alert IDs. Check current status in GitHub Code Scanning.
 
-| Alert | Rule | Required setting |
+| Alert | Observed result | Maintainer action |
 |---|---|---|
-| [#7](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/7) | `BranchProtectionID` | Branch protection on `main` with required reviewers + required status checks. **Set under** Repo Settings → Branches → Branch protection rules → `main`. |
-| [#27](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/27) | `CodeReviewID` | Required code review before merge (also under branch protection). |
+| [#7](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/7) | `BranchProtectionID` scored 8/10 with one required approval on `main`. | Confirm two eligible reviewers are available for each author before increasing the requirement to two. Preserve existing status checks and ref protections. |
+| [#27](https://github.com/Kuonirad/MCOP-Framework-2.0/security/code-scanning/27) | `CodeReviewID` found 0 of 23 sampled changesets approved. | Obtain independent human review before merging future changes. Changing the setting alone cannot add reviews to past merges. |
 
-Compare the effective policy with the next Scorecard run before marking either finding resolved.
+Inspect both the [active rules](https://github.com/Kuonirad/MCOP-Framework-2.0/rules)
+and classic branch protection with administrator access. Compare the next
+unfiltered Scorecard report with the [review criteria](https://github.com/ossf/scorecard/blob/main/docs/checks.md#code-review)
+before marking either finding resolved.
 
 ---
 
