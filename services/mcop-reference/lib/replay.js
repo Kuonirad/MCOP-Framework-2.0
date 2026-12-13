@@ -1,6 +1,6 @@
 // Adapted from src/core/canonicalEncoding.ts and src/provenance/merkleTree.ts
 // for the repository's fixed JSON fixtures. Apache-2.0, KullAILABS contributors.
-const { createHash } = require('node:crypto');
+import { createHash } from 'node:crypto';
 
 function sha(...chunks) {
   const hash = createHash('sha256');
@@ -42,4 +42,4 @@ function replay(suite, input) {
   return {root: root(0, input.leaves.length), proof};
 }
 
-module.exports = { replay, combine };
+export { replay, combine };

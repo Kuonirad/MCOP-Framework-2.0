@@ -1,13 +1,13 @@
 // Run from the source checkout. The production function needs no network access.
-const fs = require('node:fs');
-const path = require('node:path');
-const { createHash } = require('node:crypto');
-const { replay } = require('./lib/replay.js');
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { replay } from './lib/replay.js';
 
 const catalog = {};
 for (const [suite, prefix] of [['canonical', 'canonicalMerkleParity'], ['tree', 'merkleTree']]) {
   const load = suffix => JSON.parse(fs.readFileSync(path.join(
-    __dirname, '../../tests/parity', prefix + '.' + suffix + '.json'
+    import.meta.dirname, '../../tests/parity', prefix + '.' + suffix + '.json'
   ), 'utf8'));
   const inputs = load('fixtures');
   const expected = load('golden');
@@ -24,5 +24,5 @@ for (const [suite, prefix] of [['canonical', 'canonicalMerkleParity'], ['tree', 
   console.log(suite, inputs.length, 'passed');
 }
 const data = JSON.stringify(catalog);
-fs.writeFileSync(path.join(__dirname, 'lib/vectors.json'), data);
+fs.writeFileSync(path.join(import.meta.dirname, 'lib/vectors.json'), data);
 console.log('Dataset SHA-256', createHash('sha256').update(data).digest('hex'));

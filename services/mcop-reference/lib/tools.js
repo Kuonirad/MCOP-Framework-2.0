@@ -1,5 +1,5 @@
-const vectors = require('./vectors.json');
-const { replay, combine } = require('./replay.js');
+import vectors from './vectors.json' with { type: 'json' };
+import { replay, combine } from './replay.js';
 const revision = '77a125cf4b3c2fc2373f6bcb067e5e5ba6784142';
 const source = 'https://github.com/Kuonirad/MCOP-Framework-2.0/blob/' + revision + '/tests/parity/';
 const digest = {type:'string', pattern:'^[a-fA-F0-9]{64}$'};
@@ -74,4 +74,4 @@ function call(name, args) {
   return failure('Unknown tool.');
 }
 
-module.exports = {tools,call,isObject};
+export {tools,call,isObject};

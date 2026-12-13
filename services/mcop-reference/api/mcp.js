@@ -1,5 +1,5 @@
 // Stateless Streamable HTTP. No accounts, writable state or upstream tools.
-const {tools, call, isObject} = require('../lib/tools.js');
+import {tools, call, isObject} from '../lib/tools.js';
 const modern = '2026-07-28';
 const legacy = ['2025-11-25','2025-06-18','2025-03-26'];
 const supported = [modern,...legacy];
@@ -7,7 +7,7 @@ const serverInfo = {name:'mcop-reference',title:'MCOP Reference',version:'1.0.0'
 const capabilities = {tools:{listChanged:false}};
 const limit = 64 * 1024;
 
-module.exports = async function handler(req,res) {
+export default async function handler(req,res) {
   const h = req.headers;
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -74,4 +74,4 @@ module.exports = async function handler(req,res) {
       return ok(call(params.name,params.arguments ?? {}));
     default: return error(version === modern ? 404 : 200,-32601,'Method not found');
   }
-};
+}

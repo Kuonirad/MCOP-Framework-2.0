@@ -1,8 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const http = require('node:http');
-const handler = require('./api/mcp.js');
-const {call} = require('./lib/tools.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import handler from './api/mcp.js';
+import {call, tools} from './lib/tools.js';
 const a = '96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7';
 const b = 'b413f47d13ee2fe6c845b2ee141af81de858df4ec549a58b7970bb96645bc8d2';
 const root = 'a20bf9a7cc2dc8a08f5f415a71b19f6ac427bab54d24eec868b5d3103449953a';
@@ -79,7 +79,6 @@ test('replay all five walkthrough scenarios and enforce the three boundaries', (
   assert.equal(comparison.first_difference, 2);
   assert.equal(call('compare_mcop_traces',{baseline:['sample text'],candidate:[a]}).isError,true);
   assert.equal(call('replay_mcop_fixture',{suite:'tree',index:999}).isError,true);
-  const {tools} = require('./lib/tools.js');
   assert.deepEqual(tools.map(t=>t.name).sort(), ['compare_mcop_traces','replay_mcop_fixture','verify_mcop_path']);
   assert.ok(tools.every(t=>t.annotations.readOnlyHint && !t.annotations.destructiveHint));
 });
