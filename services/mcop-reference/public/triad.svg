@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>MCOP triad</title>
+  <rect width="256" height="256" rx="56" fill="#10132b"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="20">
+    <path stroke="#83dcff" d="M55 89 L128 47 L201 89 L128 131 Z"/>
+    <path stroke="#ab98ff" d="M201 89 V171 L128 213 V131 Z"/>
+    <path stroke="#48e1bd" d="M128 213 L55 171 V89 L128 131 Z"/>
+  </g>
+  <circle cx="128" cy="131" r="16" fill="#f1f5ff"/>
+</svg>
