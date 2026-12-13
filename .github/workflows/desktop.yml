@@ -99,9 +99,7 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
 
       - name: Cargo audit (desktop lockfile)
-        # Enforces apps/desktop/src-tauri/.cargo/audit.toml: fixable advisories
-        # fail the job; GTK3/glib INFO advisories are explicitly ignored until
-        # upstream wry/tauri migrate to gtk4 (no patched crates on crates.io).
+        # Audit the full lockfile, including unmaintained and yanked crates.
         shell: bash
         working-directory: apps/desktop/src-tauri
         run: |

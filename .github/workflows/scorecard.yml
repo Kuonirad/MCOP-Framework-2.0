@@ -9,7 +9,7 @@ name: OpenSSF Scorecard
 # publish_results: true requires the job that runs ossf/scorecard-action to
 # contain only approved `uses` steps (no `run:`). See:
 # https://github.com/ossf/scorecard-action#workflow-restrictions
-# Filtering for Code Scanning therefore lives in a separate job.
+# Keep security-events write access confined to the SARIF upload job.
 
 on:
   push:
@@ -48,8 +48,7 @@ jobs:
           # Raw results go to the public scorecard.dev dashboard.
           publish_results: true
 
-      # Artifact must be the raw SARIF (pre-filter). Filter runs only for
-      # Code Scanning in the follow-up job so this job stays uses-only.
+      # Preserve the exact report that will be uploaded to Code Scanning.
       - name: Upload Scorecard SARIF as workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -58,10 +57,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Separate job: may use `run:` freely. Filters allowlisted Tauri GTK3/glib
-  # RUSTSECs before uploading to GitHub Code Scanning (alert #30).
+  # Upload the same unmodified report to GitHub Code Scanning.
   code-scanning:
-    name: Upload filtered Scorecard SARIF
+    name: Upload Scorecard SARIF
     needs: scorecard
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -79,15 +77,6 @@ jobs:
         with:
           name: scorecard-sarif
           path: .
-
-      - name: Filter accepted Tauri GTK3/glib RUSTSECs from Code Scanning SARIF
-        # Scorecard OSV still lists INFO unmaintained gtk-rs 0.18 crates required
-        # by wry/webkit2gtk (no patched crates). cargo-audit already ignores the
-        # same IDs in apps/desktop/src-tauri/.cargo/audit.toml and fails on any
-        # *new* advisory. Strip only those allowlisted IDs from the SARIF that
-        # feeds GitHub Code Scanning so alert #30 does not re-open; any other
-        # RUSTSEC remains a Code Scanning finding.
-        run: node scripts/scorecard-filter-accepted-rust-vulns.mjs scorecard-results.sarif
 
       - name: Upload Scorecard SARIF to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
