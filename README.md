@@ -557,6 +557,8 @@ See [POSITIVE_EVOLUTION.md](./POSITIVE_EVOLUTION.md) for the v2.3 Eudaimonic Blo
 
 ## 🔗 Ecosystem Integrations
 
+[**MCOP plugin for ChatGPT and Codex**](./plugins/mcop/README.md) - Replay a decision log against a saved receipt or audit weighted evidence with Guardian. Includes repository installation, example prompts and a reproducible ZIP build.
+
 > **Phase 4 of v2.4 — shipped.** MCOP plugs into LangChain, LlamaIndex, and Haystack as a Merkle-rooted memory layer, and exposes itself as a stdio MCP server for Claude Desktop / Cursor / Continue. Every shim lands in the host pipeline **without** a runtime dependency on the upstream library, so the same shim file is the basis for an upstream PR.
 >
 > These integration shims ship as repository source. They are not deep-import
