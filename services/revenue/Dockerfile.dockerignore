@@ -1,0 +1,10 @@
+# The repository-level allowlist is for the Next.js image. Only send
+# the report runtime and Python core to this build, never orders or .env.
+**
+!mcop_package/mcop/**/*.py
+!services/revenue/*.py
+!services/revenue/requirements.txt
+!services/revenue/sample.json
+!services/revenue/static/index.html
+!services/revenue/static/app.js
+!services/revenue/static/style.css
