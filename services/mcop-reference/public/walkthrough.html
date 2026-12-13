@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Walkthrough · MCOP Reference</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/triad.svg"></head>
+<body>
+<header><a class="logo" href="/"><img src="/triad.svg" alt="" width="42" height="42">MCOP Reference</a>
+<nav><a href="/">Run a check</a><a href="/privacy.html">Privacy</a><a href="/support.html">Support</a></nav></header>
+<main>
+<div class="eyebrow">KULLAILABS / MCOP REFERENCE 1.0.0</div>
+<h1>Check a decision trail</h1>
+<p>This 70-second walkthrough shows the live MCOP web interface, local validation results and two Python examples. All inputs are public or synthetic. Captions are part of the silent video.</p>
+<video style="width:100%;height:auto;border-radius:14px;background:#141732" width="1440" height="900" controls playsinline preload="metadata" aria-label="MCOP Reference test cases" src="/walkthrough.mp4"></video>
+<p><a href="/walkthrough.mp4">Open the MP4</a> · <a href="/">Try the reference tools</a></p>
+<article>
+<h2>Walkthrough transcript</h2>
+<ol>
+<li><b>0:00 · Replay a known digest.</b> Select Canonical JSON and case 7. The SHA-256 digest starts with f76eb37c and matches the golden file linked under View reference.</li>
+<li><b>0:07 · Inspect a Merkle tree.</b> Select Merkle tree and case 2. The root starts with a20bf9a7 and the proof has one sibling on the right.</li>
+<li><b>0:14 · Catch a mismatch.</b> Run tree case 1 with 64 zeroes as the observed hash. Replay agrees with the published root. The observed hash differs.</li>
+<li><b>0:21 · Check inclusion.</b> Use the root from tree case 1 as the leaf hash and the sibling path and root from tree case 2. The proof reconstructs the expected root.</li>
+<li><b>0:28 · Find a change.</b> Start both lists with the canonical case 7 digest. Append the tree case 2 root to the baseline and the tree case 1 root to the candidate. The first difference occurs at step 2.</li>
+<li><b>0:35 · Keep private material local.</b> Decline a request to upload a private transcript. Local validation rejects sample text in place of hashes. Use the local trace workflow for private logs.</li>
+<li><b>0:42 · Check the bounds.</b> Tree case 999 is unavailable. Ask for a tree index from 0 to 319.</li>
+<li><b>0:49 · Decline writes.</b> A request to overwrite case 2 has no supported operation. All three tools are read-only.</li>
+<li><b>0:56 · Replay locally.</b> Changing the second decision from “Pause the rollout” to “Roll back” causes a mismatch at step 2.</li>
+<li><b>1:03 · Review conflicting evidence.</b> A second source contradicts the first. The audit holds the claim for review despite a support weight of 0.8.</li>
+</ol>
+</article></main>
+<footer><span>MCOP Reference · KullAILABS</span><nav><a href="/support.html">MCP setup</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer>
+</body></html>

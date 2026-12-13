@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy · MCOP Reference · KullAILABS</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/triad.svg"></head>
+<body><header><a class="logo" href="/"><img src="/triad.svg" alt="" width="42" height="42">MCOP Reference</a>
+<nav><a href="https://github.com/Kuonirad/MCOP-Framework-2.0">Source</a><a href="/privacy.html">Privacy</a><a href="/support.html">Support</a></nav></header>
+<main><article><h1>Privacy</h1>
+<p>MCOP Reference is a read-only service from KullAILABS. The same policy applies to the public web interface and the remote tools in the MCOP Reference plugin.</p>
+<h2>What you send</h2>
+<p>For public examples we process a suite name, a case number and an optional hash. For comparisons we process ordered lists of SHA-256 hashes. Proof checks use a leaf hash, sibling hashes, their positions and a reference root. We use these values only to calculate and return the requested result. Hashes can sometimes identify data through guessing. Use only non-sensitive hashes.</p>
+<h2>What stays local</h2>
+<p>Trace replay and evidence audit scripts run in your host environment, which can be a cloud workspace. Keep raw events, claims, personal information, private hashes and credentials out of the remote tools. The service needs no account, has no database, sets no application cookies and uses no advertising or analytics trackers.</p>
+<h2>Processing and retention</h2>
+<p>Our application uses request data in memory for that request. It does not save request bodies, results or conversation history. Our hosting provider Vercel processes requests and technical data such as IP address, request path, timing and status to operate and protect the service. Provider logs are separate from application data. See <a href="https://vercel.com/docs/logs/runtime">runtime log retention by plan</a> and <a href="https://vercel.com/legal/privacy-policy">Vercel privacy</a>. The host you use to invoke the tools, such as ChatGPT, handles your chat, tool history and saved files according to its own controls.</p>
+<h2>Your controls</h2>
+<p>Remove the plugin to stop future calls. Use your host’s controls to delete stored conversations and files. KullAILABS receives any separate support email you choose to send. For privacy requests, contact <a href="mailto:kevin@kullailabs.com">kevin@kullailabs.com</a>. Do not include sensitive logs.</p>
+</article></main>
+<footer><span>MCOP Reference · KullAILABS</span><nav><a href="/support.html">MCP setup</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer>
+</body></html>
