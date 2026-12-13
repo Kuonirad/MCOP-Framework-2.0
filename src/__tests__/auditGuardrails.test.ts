@@ -155,6 +155,32 @@ describe('audit remediation guardrail scripts', () => {
     expect(hero).toContain('[holographic-etch ledger](./audit/positive-resonance-ledger.md)');
   });
 
+  it('keeps report installs hash-checked and the runtime image pinned', () => {
+    const dockerfile = readFileSync('services/revenue/Dockerfile', 'utf8');
+    const workflow = readFileSync('.github/workflows/revenue.yml', 'utf8');
+    expect(dockerfile).toMatch(/^FROM python:\S+@sha256:[a-f0-9]{64}$/m);
+    for (const source of [dockerfile, workflow]) {
+      const installs = source.split('\n').filter((line) => line.includes('pip install'));
+      expect(installs.length).toBeGreaterThan(0);
+      for (const install of installs) expect(install).toContain('--require-hashes');
+    }
+    for (const name of ['requirements', 'requirements-test']) {
+      const pins = readFileSync('services/revenue/' + name + '.in', 'utf8').split(/\r?\n/);
+      const lock = readFileSync('services/revenue/' + name + '.txt', 'utf8');
+      const locked = lock.split(/\r?\n/).map((line) => line.split(/\s/)[0]);
+      for (const pin of pins.filter((line) => line && !line.startsWith('#'))) {
+        expect(locked).toContain(pin);
+      }
+    }
+  });
+
+  it('keeps ARC dispatch expressions out of shell scripts', () => {
+    const workflow = readFileSync('.github/workflows/arcagi3-run.yml', 'utf8');
+    const scripts = workflow.match(/^        run: \|\r?\n(?: {10}.*\r?\n|\r?\n)*/gm) ?? [];
+    expect(scripts.some((script) => script.includes('tee result.json'))).toBe(true);
+    for (const script of scripts) expect(script).not.toMatch(/\$\{\{\s*inputs\b/);
+  });
+
   it('rejects unpinned actions and obsolete Node runtimes in workflow fixtures', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mcop-workflow-hygiene-'));
     const workflow = join(dir, 'bad.yml');
