@@ -1,8 +1,6 @@
 # Top-level deps for mcop_package[dev] (runtime + dev extras).
-# Regenerate with:
-#   python -m piptools compile --allow-unsafe --generate-hashes \
-#     -o .github/requirements/mcop-package-dev.txt \
-#     .github/requirements/mcop-package-dev.in
+# Regenerate from the repository root with
+#   uv pip compile --universal --python-version 3.10 --generate-hashes -o .github/requirements/mcop-package-dev.txt .github/requirements/mcop-package-dev.in
 rfc8785>=0.1.4
 httpx>=0.28.1
 colorama==0.4.6; sys_platform == 'win32'

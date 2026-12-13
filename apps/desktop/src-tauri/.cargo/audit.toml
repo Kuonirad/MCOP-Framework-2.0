@@ -3,7 +3,7 @@
 #
 # Policy:
 #   1. Fix every advisory that has a patched crate we can pull without breaking
-#      the Tauri 2 stack (see Cargo.toml [patch.crates-io] for urlpattern/unic).
+#      the Tauri 2 stack. See docs/DESKTOP_APP.md for dependency decisions.
 #   2. Explicitly ignore only INFO unmaintained / unsound advisories forced by
 #      the Linux WebView stack (webkit2gtk + gtk-rs 0.18). No crates.io path to
 #      gtk4 exists for wry/tauri today (upstream: tauri-apps/wry#1435,

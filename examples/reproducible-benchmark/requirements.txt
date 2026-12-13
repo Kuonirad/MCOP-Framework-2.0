@@ -1,12 +1,14 @@
 jupyter==1.0.0
-jupyter-server==2.20.0
-# Pin transitive jupyterlab to the patched release (GHSA-vmhf-c436-hxj4, stored XSS in extension manager).
-jupyterlab>=4.5.10
-nbconvert==7.17.1
+jupyter-server==2.21.0
+# Notebook 7.6.3 requires JupyterLab 4.6.4 or later within the 4.6 series.
+jupyterlab>=4.6.4,<4.7
+nbconvert==7.17.2
 pandas==2.2.3
 matplotlib==3.9.2
 jsonschema==4.23.0
 
-# Security floor: pillow <12.3.0 is PYSEC-2026-2253..2257; setuptools <83 is PYSEC-2026-3447.
-pillow>=12.3.0
-setuptools>=83.0.0
+# Security floors for notebook transitive dependencies.
+anyio>=4.14.2
+soupsieve>=4.0
+pillow>=13.0.0
+setuptools>=84.1.0

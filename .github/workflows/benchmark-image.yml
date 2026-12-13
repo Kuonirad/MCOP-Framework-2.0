@@ -1,0 +1,30 @@
+name: Reproducible benchmark
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/benchmark-image.yml'
+      - 'examples/reproducible-benchmark/**'
+      - 'src/benchmarks/promptingModes.ts'
+      - 'src/__tests__/benchmarks.test.ts'
+      - 'docs/benchmarks/results.json'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Verify benchmark container and snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the benchmark with its locked dependencies
+        run: docker build -t mcop-benchmark:ci -f examples/reproducible-benchmark/Dockerfile .
+      - name: Verify the notebook environment
+        run: docker run --rm --network none --entrypoint python3 mcop-benchmark:ci -c "import notebook, jupyterlab, nbconvert, pandas, matplotlib"
+      - name: Reproduce the committed snapshot offline
+        run: docker run --rm --network none mcop-benchmark:ci
