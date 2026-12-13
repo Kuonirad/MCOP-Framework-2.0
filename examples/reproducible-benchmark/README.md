@@ -86,9 +86,12 @@ Output lands in `./examples/reproducible-benchmark/out/`.
 
 ### Option C — Host-only (no Docker)
 
-If you have Node 22.22.2 + pnpm 9.15.0 + Python 3.12 already installed:
+If you have Node 22.23.3 + pnpm 9.15.0 + Python 3.11 already installed:
 
 ```bash
+python3 -m venv .venv-benchmark
+. .venv-benchmark/bin/activate
+python3 -m pip install --require-hashes -r examples/reproducible-benchmark/requirements.lock.txt
 pnpm install --frozen-lockfile
 pnpm benchmark:refresh
 git diff --exit-code docs/benchmarks/results.json   # PASS = empty diff
@@ -107,12 +110,13 @@ drifts from the committed snapshot.
 ```
 examples/reproducible-benchmark/
 ├── README.md                               # This file
-├── Dockerfile                              # Pinned Node 22.22.2 + pnpm 9.15.0 + Python 3.12
+├── Dockerfile                              # Pinned Node 22.23.3 + pnpm 9.15.0 + Python 3.11
 ├── compose.yml                             # One-line `docker compose up`
 ├── run-benchmark.sh                        # Container entrypoint — regenerate + verify
 ├── verify.sh                               # Byte-identity check + manifest emitter
 ├── requirements.txt                        # Python deps (jupyter, pandas, matplotlib)
-├── .dockerignore
+├── requirements.lock.txt                   # Hash-pinned Python 3.11 environment
+├── Dockerfile.dockerignore                  # Allowlisted repo-root build context
 └── notebooks/
     └── reproduce-22700-ops.ipynb           # Self-certifying Jupyter notebook
 ```

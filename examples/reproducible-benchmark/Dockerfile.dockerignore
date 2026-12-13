@@ -1,0 +1,21 @@
+# Keep this context separate from the Next.js image built at the repo root.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!tsconfig.json
+!tsconfig.jest.json
+!jest.config.js
+!jest.setup.js
+!tests/shims/canonicalize.cjs
+!src/**/*.ts
+!src/**/*.tsx
+!packages/core/package.json
+!packages/core/src/**/*.ts
+!docs/benchmarks/results.json
+!examples/reproducible-benchmark/requirements.lock.txt
+!examples/reproducible-benchmark/*.sh
+!examples/reproducible-benchmark/notebooks/*.ipynb
+**/node_modules
+**/.ipynb_checkpoints
