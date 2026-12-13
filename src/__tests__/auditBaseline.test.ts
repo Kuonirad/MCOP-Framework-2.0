@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 
 const repoRoot = path.resolve(__dirname, '../..');
 const canonicalPackageVersion = '2.4.0';
-const canonicalNode = '22.23.1';
+const canonicalNode = '22.23.3';
 const desktopPackagerNodeRange = '>=22.22.3 <25';
 const canonicalPnpm = '9.15.0';
 const canonicalNodeImage =
-  'node:22.23.1-bookworm-slim@sha256:53ada149d435c38b14476cb57e4a7da73c15595aba79bd6971b547ceb6d018bf';
+  'node:22.23.3-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c';
 
 function read(relativePath: string): string {
   return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
@@ -17,10 +18,6 @@ describe('audit remediation baseline', () => {
   it('keeps root and core package metadata on the same release line', () => {
     const rootPackage = JSON.parse(read('package.json')) as { version?: string };
     const corePackage = JSON.parse(read('packages/core/package.json')) as { version?: string };
-    const rootLock = JSON.parse(read('package-lock.json')) as {
-      version?: string;
-      packages?: Record<string, { version?: string }>;
-    };
     const coreLock = JSON.parse(read('packages/core/package-lock.json')) as {
       version?: string;
       packages?: Record<string, { version?: string }>;
@@ -28,10 +25,23 @@ describe('audit remediation baseline', () => {
 
     expect(rootPackage.version).toBe(canonicalPackageVersion);
     expect(corePackage.version).toBe(canonicalPackageVersion);
-    expect(rootLock.version).toBe(canonicalPackageVersion);
-    expect(rootLock.packages?.['']?.version).toBe(canonicalPackageVersion);
+    expect(fs.existsSync(path.join(repoRoot, 'package-lock.json'))).toBe(false);
+    expect(read('pnpm-lock.yaml')).toContain('lockfileVersion:');
     expect(coreLock.version).toBe(canonicalPackageVersion);
     expect(coreLock.packages?.['']?.version).toBe(canonicalPackageVersion);
+  });
+
+  it('matches development types to the pinned runtime and accepts the watch options', () => {
+    const root = JSON.parse(read('package.json'));
+    const core = JSON.parse(read('packages/core/package.json'));
+    const nodeTypes = root.devDependencies['@types/node'];
+    expect(nodeTypes.split('.')[0]).toBe(read('.nvmrc').trim().split('.')[0]);
+    expect(core.devDependencies['@types/node']).toBe(nodeTypes);
+    const args = root.scripts['typecheck:watch'].split(/\s+/).slice(1);
+    const parsed = ts.parseCommandLine(args);
+    expect(parsed.errors).toHaveLength(0);
+    expect(parsed.options.watch).toBe(true);
+    expect(parsed.options.preserveWatchOutput).toBe(true);
   });
 
   it('pins the canonical Node and pnpm runtime across repo entry points', () => {
@@ -67,7 +77,7 @@ describe('audit remediation baseline', () => {
       scripts?: Record<string, string>;
     };
 
-    expect(rootPackage.scripts?.['deps:check']).toContain('--audit-level=high');
+    expect(rootPackage.scripts?.['deps:check']).toContain('pnpm run deps:audit');
     expect(rootPackage.scripts?.['deps:audit']).toContain('--audit-level=high');
 
     for (const relativePath of [
@@ -77,7 +87,7 @@ describe('audit remediation baseline', () => {
       'CONTRIBUTING.md',
     ]) {
       const text = read(relativePath);
-      expect(text).toContain('--audit-level=high');
+      expect(text).toContain('pnpm run deps:audit');
       expect(text).not.toContain('--audit-level=moderate');
     }
   });

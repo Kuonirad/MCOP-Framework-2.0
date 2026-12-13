@@ -11,7 +11,7 @@ from build import ROOT, package_files
 def build_reference(directory):
     _, files = package_files()
     del files["PRIVACY.md"]  # The offline notice does not cover the hosted service.
-    hosted = Path(__file__).resolve().parent / "hosted"
+    hosted = ROOT / "services" / "mcop-reference" / "plugin"
     for name in ("README.md", "plugin.json", "mcp.json", "skills/reference-check/SKILL.md"):
         files[name] = (hosted / name).read_bytes().replace(b"\r\n", b"\n")
     manifest = json.loads(files["plugin.json"])

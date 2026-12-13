@@ -137,7 +137,7 @@ describe('package distribution contract', () => {
   it('preserves the protected Node 22 check context while using the pinned runtime', () => {
     expect(ciWorkflow).toContain('name: test (${{ matrix.check-context }})');
     expect(ciWorkflow).toMatch(
-      /- check-context: '22\.x'\s+runtime: '22\.23\.1'/,
+      /- check-context: '22\.x'\s+runtime: '22\.23\.3'/,
     );
     expect(ciWorkflow).toContain('node-version: ${{ matrix.runtime }}');
   });

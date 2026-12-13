@@ -2,7 +2,7 @@
 
 MCOP Desktop is licensed under Apache-2.0. The installer also contains:
 
-- **Node.js 22.23.1**, downloaded from the official Node.js distribution
+- **Node.js 22.23.3**, downloaded from the official Node.js distribution
   (`nodejs.org/dist`) and verified during the build against separate
   **compile-time SHA-256 archive and executable pins** in
   `scripts/desktop/prepare-node-runtime.mjs`. Archive digests are sourced from

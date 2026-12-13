@@ -83,6 +83,30 @@ orchestrator's Merkle leaf.
 | `MCOP_CUDA_REQUIRE`        | `0`         | When `1`, the microservice rejects CPU dispatch with HTTP 502 (`error: "ghost_gpu"`).            |
 | `MCOP_CUDA_STREAMS`        | `per-op`    | `per-op | shared`. Sealed into `substrateLineage`.                                               |
 
+## Benchmark kernel parity
+
+Export the six executable FP32 benchmark graphs with
+`python3 scripts/export_cuda_kernels/export.py --out-dir /tmp/mcop-models --backend onnx --fp-variant fp32`.
+They use the same named feeds as `benchmark-cuda-graph.mjs`. The existing
+reference exports are deterministic placeholders and the PyTorch smoke exporter
+emits a tanh graph.
+
+Run `python3 scripts/export_cuda_kernels/verify.py --provider CPUExecutionProvider`
+with Node, NumPy, ONNX, ONNX Runtime and rfc8785 installed. To measure CUDA,
+install ONNX Runtime GPU with matching CUDA libraries and select
+`CUDAExecutionProvider`. Each run compares all six outputs with the seeded
+JavaScript fixtures, checks profiled execution providers, and records per-model
+hashes, numerical errors and mean latency over ten timed runs. CPU-only parity
+covers graph semantics. Device evidence requires a successful CUDA run.
+
+The **CUDA Substrate Smoke** workflow includes a manual hardware job on
+`main`. Register a Linux x64 runner labelled `mcop-cuda` with these tools,
+set the repository variable `MCOP_GPU_CI=true`, and dispatch the workflow.
+A successful run uploads `cuda-parity.json`. The five-operation
+`src/hardware/hotPathRouter.ts` boundary has CPU conformance coverage.
+The benchmark graphs have their own feed contracts and require integration
+before application calls can use them.
+
 ## Phase 1 — kernel artifact pipeline
 
 ```bash

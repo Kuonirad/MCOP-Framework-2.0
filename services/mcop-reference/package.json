@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "prepare-data": "node prepare.mjs",
-    "test": "node --test test.mjs"
+    "test": "node --test reference-checks.mjs"
   }
 }
