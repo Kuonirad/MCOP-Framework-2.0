@@ -16,7 +16,7 @@
 # ---------------------------------------------------------------------------
 
 # Pinned Node 22.23.3 to match .nvmrc + the org blueprint.
-FROM node:22.23.3-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c AS toolchain
+FROM node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS toolchain
 
 # Bookworm's distro Python 3.11.2 is too old for the patched Soup Sieve.
 # Keep both stages on the same Debian release and pin both image digests.
