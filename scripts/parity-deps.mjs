@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Kevin John Kull (Kuonirad) and KullAILABS MCOP Framework contributors
 // Install the hash-pinned Python package the parity gate imports.
 //
 // `pnpm parity:check` runs system Python against mcop.triad. That module

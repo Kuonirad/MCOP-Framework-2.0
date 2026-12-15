@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Kevin John Kull (Kuonirad) and KullAILABS MCOP Framework contributors
 // Assertions for the parity / positive-audit / self-audit developer experience.
 // Run via `node scripts/dev-experience.self-test.mjs` or the Jest wrapper.
 

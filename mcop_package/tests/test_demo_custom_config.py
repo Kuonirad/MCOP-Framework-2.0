@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Kevin John Kull (Kuonirad) and KullAILABS MCOP Framework contributors
 """Demo 6 must construct a below-floor grounding threshold without raising.
 
 The Guardian rejects ``min_grounding`` below 0.70 while strict mode is on.
