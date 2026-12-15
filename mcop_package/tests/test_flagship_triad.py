@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -216,3 +220,44 @@ def test_cli_emits_full_cross_language_fixture(capsys: pytest.CaptureFixture[str
         "trace_hash": "5f7e4ff850d27587c591196038493add26ce05191afc644ab824ecc1c3cecbff",
         "etch_hash": "cb5684e09d1ae28916bcaa0826c0c949e0586cd2aa7f2138465a675eb3025f41",
     }
+    assert len(payload["default_trace"]["trace_id"]) == 64
+    assert len(payload["default_trace"]["trace_hash"]) == 64
+    assert payload["default_trace"]["trace_id"] != payload["stigmergy"]["trace_id"]
+
+
+def test_omitted_trace_id_replays_across_processes() -> None:
+    script = """
+import json
+from mcop.triad import StigmergyV5, content_addressed_trace_id
+memory = StigmergyV5(resonance_threshold=0, adaptive_threshold=False, max_traces=4)
+trace = memory.record_trace([1.0, 0.0], [1.0, 0.0], {"k": "v"})
+again = StigmergyV5(resonance_threshold=0, adaptive_threshold=False, max_traces=4)
+second = again.record_trace([1.0, 0.0], [1.0, 0.0], {"k": "v"})
+chained = again.record_trace([1.0, 0.0], [1.0, 0.0], {"k": "v"})
+assert trace.id == second.id
+assert trace.hash == second.hash
+assert chained.id != trace.id
+expected = content_addressed_trace_id(
+    [1.0, 0.0], [1.0, 0.0], trace.weight, metadata={"k": "v"}, parent_hash=None
+)
+assert trace.id == expected
+print(json.dumps({"id": trace.id, "hash": trace.hash}))
+"""
+    root = str(Path(__file__).resolve().parents[1])
+    env = os.environ.copy()
+    env["PYTHONPATH"] = root + os.pathsep + env.get("PYTHONPATH", "")
+
+    def run() -> str:
+        return subprocess.check_output(
+            [sys.executable, "-c", script], text=True, env=env
+        )
+
+    assert run() == run()
+
+
+def test_id_factory_opts_out_of_content_addressing() -> None:
+    memory = StigmergyV5(id_factory=lambda: "from-factory", adaptive_threshold=False)
+    trace = memory.record_trace([1.0], [1.0])
+    assert trace.id == "from-factory"
+    supplied = memory.record_trace([0.0, 1.0], [0.0, 1.0], trace_id="kept")
+    assert supplied.id == "kept"
