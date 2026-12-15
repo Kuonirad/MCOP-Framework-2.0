@@ -9,7 +9,15 @@ across different domains.
 import sys
 sys.path.insert(0, '..')
 
-from mcop import MCOPEngine, MCOPConfig, Problem, Solution, solve
+from mcop import (
+    MCOPEngine,
+    MCOPConfig,
+    Problem,
+    Solution,
+    solve,
+    GuardianMetaReasoner,
+    GuardianConfig,
+)
 from mcop.domains import (
     GeneralDomainAdapter,
     MedicalDomainAdapter,
@@ -252,7 +260,9 @@ def demo_custom_config():
     print("DEMO 6: Custom Configuration")
     print("=" * 70)
 
-    # Create custom config
+    # grounding_threshold sits below the Guardian strict-mode floor (0.70).
+    # The floor is the default contract. A softer threshold is accepted only
+    # when strict mode is turned off explicitly, which is what this demo shows.
     config = MCOPConfig(
         max_iterations=15,
         max_hypotheses_per_mode=3,
@@ -264,14 +274,22 @@ def demo_custom_config():
         verbose=True
     )
 
-    # Create engine with custom config
-    engine = MCOPEngine(config)
+    engine = MCOPEngine(
+        config,
+        guardian=GuardianMetaReasoner(
+            GuardianConfig(
+                min_grounding=config.grounding_threshold,
+                strict_mode=False,
+            )
+        ),
+    )
 
     print(f"\nCustom Configuration:")
     print(f"  Max iterations: {config.max_iterations}")
     print(f"  Hypotheses per mode: {config.max_hypotheses_per_mode}")
     print(f"  Diversity threshold: {config.diversity_threshold}")
     print(f"  Grounding threshold: {config.grounding_threshold}")
+    print(f"  Guardian strict mode: off (below the 0.70 floor, opt-out is explicit)")
     print(f"  Confidence threshold: {config.confidence_threshold}")
     print(f"  Min alternatives: {config.min_alternatives}")
     print(f"  Epistemic challenge: {config.enable_epistemic_challenge}")
