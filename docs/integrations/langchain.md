@@ -19,7 +19,7 @@ Behind the protocol shape, every `addMessages` call:
 3. Etches a Holographic Etch confidence delta over the
    (context, synthesis) pair.
 4. Returns a Merkle-rooted `MCOPProvenance` block — SHA-256 etch hash +
-   Merkle root + UUID-v4 trace id + ISO8601 timestamp — that the host
+   Merkle root + content-addressed trace id + ISO8601 timestamp — that the host
    chain can persist or audit later.
 
 ## TypeScript usage

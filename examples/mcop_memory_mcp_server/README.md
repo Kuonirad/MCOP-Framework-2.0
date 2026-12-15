@@ -16,7 +16,7 @@ dependency on the framework.
 
 | Name | Purpose |
 |---|---|
-| `mcop.memory.record` | Record `(text, metadata)` through the triad. Returns Merkle-rooted provenance (etch hash + Merkle root + UUID-v4 trace id + ISO8601 timestamp). |
+| `mcop.memory.record` | Record `(text, metadata)` through the triad. Returns Merkle-rooted provenance (etch hash + Merkle root + content-addressed trace id + ISO8601 timestamp). |
 | `mcop.memory.recall` | Resonance query against recorded traces. Returns the best-matching trace (if any) with its score. |
 | `mcop.memory.merkleRoot` | Latest Stigmergy Merkle root for the current session. |
 | `mcop.memory.clear` | Reset the in-memory triad — drops all traces and etches. |

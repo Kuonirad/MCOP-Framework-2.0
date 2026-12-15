@@ -84,6 +84,8 @@ function compare(a, b) {
     'holographic_etch.propagation_hint',
     'optional_fields.trace_hash',
     'optional_fields.etch_hash',
+    'default_trace.trace_id',
+    'default_trace.trace_hash',
     'embedding.tensor_sha256',
     'unicode_policy.tensor_sha256',
     'noise_floor.candidate_1',

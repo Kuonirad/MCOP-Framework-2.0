@@ -10,8 +10,8 @@
 A drop-in LlamaIndex `BaseVectorStore` implementation backed by the
 MCOP triad. Every `add` call funnels through encode → record → etch;
 every `query` runs a Stigmergy resonance scan and returns the matching
-node along with `MCOPProvenance` (etch hash, Merkle root, UUID-v4 trace
-id, ISO8601 timestamp).
+node along with `MCOPProvenance` (etch hash, Merkle root,
+content-addressed trace id, ISO8601 timestamp).
 
 The TS shim does **not** depend on `llamaindex`; the Python shim does
 **not** depend on `llama_index`. Both can be vendored into upstream PRs

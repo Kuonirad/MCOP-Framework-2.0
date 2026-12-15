@@ -62,6 +62,18 @@ def test_dialectical_synthesizer_veto_and_overrides():
     assert overridden == "override"
 
 
+def test_stigmergy_store_trace_hash_replays_without_a_uuid():
+    def once():
+        store = StigmergyStore(resonance_threshold=0.1, max_traces=4)
+        return store.record_trace([1.0, 0.0, 0.0], [1.0, 0.0, 0.0], {"note": "n"})
+
+    first = once()
+    second = once()
+    assert first.id == second.id
+    assert first.hash == second.hash
+    assert len(first.id) == 64
+
+
 def test_stigmergy_store_records_and_resonates():
     store = StigmergyStore(resonance_threshold=0.1, max_traces=4)
     trace = store.record_trace([1.0, 0.0, 0.0], [1.0, 0.0, 0.0], {"note": "n"})

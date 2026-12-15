@@ -18,7 +18,6 @@ import { cosineWithMagnitudes, magnitude, padVector } from './vectorMath';
 import { CircularBuffer } from './circularBuffer';
 import type { StigmergyStorageBackend } from './stigmergyBackend';
 import { canonicalDigest } from './canonicalEncoding';
-import { randomUuidV4 } from './uuid';
 import { failTriadSpan, finishTriadSpan, startTriadSpan } from './observability';
 import {
   DEFAULT_TEMPORAL_DYNAMICS,
@@ -73,6 +72,39 @@ export interface StigmergyConfig {
    * temporal dynamics are enabled.
    */
   now?: () => number;
+}
+
+/**
+ * Domain separator for content-addressed trace ids. It is part of the digest,
+ * so a later change to the preimage is a new seal rather than a silent collision
+ * with ids issued under this one.
+ */
+export const TRACE_ID_SEAL = 'mcop-trace-id/1';
+
+/**
+ * Identifier derived from the sealed trace body and its parent link.
+ * The same body and parent always yield the same id, on every run and
+ * process, so a trace hash that includes the id replays without a
+ * caller-supplied UUID. Wall-clock time is not an input. An explicit
+ * `traceId` bypasses this and keeps the historical v5 digest.
+ */
+export function contentAddressedTraceId(input: {
+  context: ContextTensor;
+  synthesisVector: number[];
+  metadata?: Record<string, unknown>;
+  weight: number;
+  semanticContext?: ContextTensor;
+  parentHash?: string;
+}): string {
+  return canonicalDigest({
+    seal: TRACE_ID_SEAL,
+    context: input.context,
+    synthesisVector: input.synthesisVector,
+    weight: input.weight,
+    metadata: input.metadata ?? null,
+    semanticContext: input.semanticContext ?? null,
+    parentHash: input.parentHash ?? null,
+  });
 }
 
 export class StigmergyV5 {
@@ -159,7 +191,6 @@ export class StigmergyV5 {
     });
     try {
       const parentHash = this.traces.last()?.hash;
-      const id = options?.traceId ?? randomUuidV4();
 
       const contextMag = magnitude(context);
       const synthesisMag = magnitude(synthesisVector);
@@ -177,6 +208,16 @@ export class StigmergyV5 {
         comparableContextMag,
         comparableSynthesisMag,
       );
+      // Explicit ids stay on the historical v5 digest. Omitted ids are a pure
+      // function of the sealed body, so the hash no longer depends on a UUID.
+      const id = options?.traceId ?? contentAddressedTraceId({
+        context,
+        synthesisVector,
+        metadata,
+        weight,
+        semanticContext,
+        parentHash,
+      });
 
       // Dual-key binding: when a semantic (embedding) key accompanies the
       // hash key, both are sealed under one canonical digest. Omitting the
@@ -195,6 +236,7 @@ export class StigmergyV5 {
         synthesisVector,
         weight,
         metadata,
+        // Observational only. The digest above does not cover this clock.
         timestamp: new Date().toISOString(),
       };
       if (semanticContext !== undefined) {
