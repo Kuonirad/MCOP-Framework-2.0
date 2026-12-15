@@ -54,16 +54,26 @@ function runAudit() {
     process.stdout.write(`${passed ? '✨' : '⚠️'} ${label} (${durationMs}ms)\n`);
     if (!passed) {
       process.stdout.write(results.at(-1).output + '\n');
-      writePositiveImpactReport(results, startedAt);
-      process.exit(result.status ?? 1);
+      const kind = classifyAuditStop(result);
+      process.stderr.write(formatAuditAbort(label, kind, result.status));
+      process.exit(result.status && result.status !== 0 ? result.status : 1);
     }
   }
 
+  if (!shouldPublishImpactReport(results)) {
+    process.stderr.write(formatAuditAbort('positive audit', 'errored', 1));
+    process.exit(1);
+  }
   writePositiveImpactReport(results, startedAt);
   process.stdout.write('🌱 Positive Impact Report generated.\n');
 }
 
-function writePositiveImpactReport(checkResults, capturedAt) {
+export function writePositiveImpactReport(checkResults, capturedAt) {
+  if (!shouldPublishImpactReport(checkResults)) {
+    throw new Error(
+      'Refusing to publish a positive impact score from a partial or failed audit.',
+    );
+  }
   const passed = checkResults.filter((result) => result.passed).length;
   const total = checkResults.length;
   const score = total === 0 ? 0 : Math.round((passed / total) * 100);
@@ -325,6 +335,32 @@ function renderBadge(score) {
 
 function round(value) {
   return Math.round(value * 1000) / 1000;
+}
+
+export function shouldPublishImpactReport(checkResults) {
+  return Array.isArray(checkResults)
+    && checkResults.length > 0
+    && checkResults.every((result) => result.passed === true);
+}
+
+export function classifyAuditStop(result) {
+  const output = [result?.stdout, result?.stderr, result?.error?.message]
+    .filter(Boolean)
+    .join('\n');
+  const environmentError = result?.error != null
+    || result?.status == null
+    || /ModuleNotFoundError|cannot import rfc8785|Python 3 interpreter not found/.test(output);
+  return environmentError ? 'errored' : 'failed';
+}
+
+export function formatAuditAbort(label, kind, status) {
+  const exitCode = status ?? 1;
+  const article = kind === 'errored' ? 'An' : 'A';
+  return (
+    `\nPositive audit aborted: ${label} ${kind} (exit ${exitCode}).\n` +
+    'Refusing to publish a positive impact score. ' +
+    `${article} ${kind} check is not a lower percentage, and the report, badge, and ledger were left unchanged.\n`
+  );
 }
 
 export { buildCheckInvocation, renderReport, renderBadge, renderShareMarkdown };

@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { missingRfc8785Message, selectPython } from './python-interpreter.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, '..');
@@ -31,32 +32,31 @@ function runTs({ text, dimensions, normalize }) {
   return JSON.parse(out.stdout);
 }
 
-function runPy({ text, dimensions, normalize }) {
-  const args = ['-m', 'mcop.triad', text, '--dimensions', String(dimensions)];
+function resolveParityPython() {
+  // rfc8785 is required by mcop.canonical_encoding and is not vendored into
+  // the source tree the parity process imports. Fail once, with the install
+  // command, instead of emitting a traceback per case.
+  return selectPython({ repoRoot: REPO_ROOT, requireModule: 'rfc8785' });
+}
+
+function runPy(python, { text, dimensions, normalize }) {
+  const args = [...python.prefixArgs, '-m', 'mcop.triad', text, '--dimensions', String(dimensions)];
   if (normalize) args.push('--normalize');
-  // Prefer the interpreter selected on PATH on Windows. The `py` launcher can
-  // legitimately point at a different installation whose site-packages do not
-  // contain the hash-pinned parity dependency installed for `python`.
-  const commands = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
-  let lastUnavailable;
-  for (const command of commands) {
-    const commandArgs = command === 'py' ? ['-3', ...args] : args;
-    const out = spawnSync(command, commandArgs, {
-      encoding: 'utf8',
-      cwd: join(REPO_ROOT, 'mcop_package'),
-    });
-    const unavailable =
-      out.error?.code === 'ENOENT' ||
-      (out.status === 9009 && /Python was not found/i.test(out.stderr));
-    if (!unavailable) {
-      if (out.status !== 0) {
-        throw new Error(`Python CLI failed via ${command} (exit ${out.status}): ${out.stderr}`);
-      }
-      return JSON.parse(out.stdout);
-    }
-    lastUnavailable = out.stderr || out.error?.message;
+  const out = spawnSync(python.command, args, {
+    encoding: 'utf8',
+    cwd: join(REPO_ROOT, 'mcop_package'),
+  });
+  if (out.error?.code === 'ENOENT') {
+    throw new Error(`Python CLI unavailable via ${python.command}: ${out.error.message}`);
   }
-  throw new Error(`Python CLI unavailable: ${lastUnavailable}`);
+  if (out.status !== 0) {
+    const stderr = out.stderr || '';
+    if (/ModuleNotFoundError: No module named ['"]rfc8785['"]/.test(stderr)) {
+      throw new Error(missingRfc8785Message(python.command, python.prefixArgs));
+    }
+    throw new Error(`Python CLI failed via ${python.command} (exit ${out.status}): ${stderr}`);
+  }
+  return JSON.parse(out.stdout);
 }
 
 function valueAt(value, path) {
@@ -103,10 +103,18 @@ function compare(a, b) {
   return null;
 }
 
+let parityPython;
+try {
+  parityPython = resolveParityPython();
+} catch (error) {
+  process.stderr.write(`${error.message}\n`);
+  process.exit(1);
+}
+
 let failures = 0;
 for (const c of CASES) {
   const ts = runTs(c);
-  const py = runPy(c);
+  const py = runPy(parityPython, c);
   const diff = compare(ts, py);
   if (diff) {
     failures++;
