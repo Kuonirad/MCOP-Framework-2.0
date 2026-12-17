@@ -1,8 +1,8 @@
 # Top-level pip + build toolchain pins for CI bootstrap.
 # Regenerate from the repository root with
 #   uv pip compile --universal --python-version 3.10 --generate-hashes -o .github/requirements/pip-bootstrap.txt .github/requirements/pip-bootstrap.in
-pip==26.2.1
-build==1.5.0
+pip==26.3.1
+build==1.6.1
 colorama==0.4.6; sys_platform == 'win32'
-setuptools==84.1.0
+setuptools==84.2.1
 wheel==0.48.0
