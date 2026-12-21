@@ -1,10 +1,10 @@
 # Top-level ARC-AGI-3 agent dependencies for CI.
 # Regenerate from the repository root with
 #   uv pip compile --python-version 3.12 --generate-hashes -o .github/requirements/arcagi3.txt .github/requirements/arcagi3.in
-arc-agi==0.9.9
-openai==3.0.0
+arc-agi==0.9.10
+openai==3.73.0
 pillow>=13.0.0
-starlette==1.6.0
+starlette==1.10.0
 # rfc8785 is a runtime dep of the in-repo mcop_package (declared in
 # mcop_package/pyproject.toml). It is pinned here so that --require-hashes
 # resolves the full transitive closure that arcagi3-run.yml needs, including
