@@ -35,7 +35,7 @@ class TestCoreTypes(unittest.TestCase):
         """Test Evidence creation and properties."""
         evidence = Evidence(
             content="Test evidence",
-            source="test_source",
+            origin="independent", source="test_source",
             evidence_type="test_type",
             weight=0.8
         )
@@ -59,7 +59,7 @@ class TestCoreTypes(unittest.TestCase):
         self.assertEqual(hypothesis.state, EpistemicState.SEED)
 
         # Add evidence
-        evidence = Evidence(content="Supporting evidence", weight=0.7)
+        evidence = Evidence(content="Supporting evidence", source="log", origin="independent", weight=0.7)
         hypothesis.add_evidence(evidence)
 
         self.assertEqual(len(hypothesis.evidence), 1)

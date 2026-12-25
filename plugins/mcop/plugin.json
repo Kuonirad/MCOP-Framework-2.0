@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mcop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Replay ordered decisions with the MCOP deterministic triad and check the evidence behind claims with MCOP Guardian.",
   "author": {
     "name": "KullAILABS",

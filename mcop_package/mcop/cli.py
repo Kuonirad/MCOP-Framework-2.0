@@ -15,6 +15,7 @@ import os
 import sys
 
 from . import MCOPConfig, MCOPEngine, Problem, Solution, __version__
+from .mcop_types import independent_support, supported_grounding
 from .domains import GeneralDomainAdapter, MedicalDomainAdapter, ScientificDomainAdapter
 
 
@@ -48,6 +49,7 @@ def format_solution_output(solution: Solution, format_type: str = "text") -> str
     if format_type == "json":
         return json.dumps(solution.to_dict(), indent=2)
 
+    support = independent_support(solution.evidence_chain)
     lines = [
         "",
         "=" * 70,
@@ -59,13 +61,13 @@ def format_solution_output(solution: Solution, format_type: str = "text") -> str
         solution.content,
         "",
         f"Confidence: {solution.confidence * 100:.1f}%",
-        f"Grounding Index: {solution.grounding_index:.2f}",
+        f"Grounding Index: {supported_grounding(solution.grounding_index, support):.2f}",
         "",
     ]
 
-    if solution.evidence_chain:
+    if support:
         lines.extend(["EVIDENCE CHAIN:", "-" * 70])
-        for index, evidence in enumerate(solution.evidence_chain[:5], 1):
+        for index, evidence in enumerate(support[:5], 1):
             lines.append(f"  {index}. {evidence.content}")
             lines.append(f"     Source: {evidence.source}, Weight: {evidence.weight:.2f}")
         lines.append("")

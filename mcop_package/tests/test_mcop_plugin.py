@@ -129,7 +129,7 @@ class PluginTest(unittest.TestCase):
     def test_guardian_thresholds(self):
         cases = [[], [0.49], [0.5], [0.6], [0.7], [0.8, 1]]
         data = [{"claim": "C", "evidence": [
-            {"source": str(i), "stance": "supports", "weight": w}
+            {"source": str(i), "stance": "supports", "origin": "independent", "weight": w}
             for i, w in enumerate(weights)]} for weights in cases]
         rows = self.invoke(AUDIT, data=data)
         self.assertEqual([r["guardian"]["status"] for r in rows],
@@ -138,10 +138,10 @@ class PluginTest(unittest.TestCase):
         self.assertEqual([r["hold_for_review"] for r in rows], [True] * 4 + [False] * 2)
 
     def test_conflicts_and_incomplete_support(self):
-        support = {"source": "test", "stance": "supports", "weight": 0.8}
+        support = {"source": "test", "stance": "supports", "origin": "independent", "weight": 0.8}
         rows = self.invoke(AUDIT, data=[
             {"claim": "Ready", "evidence": [support, {"source": "prod", "stance": "contradicts"}]},
-            {"claim": "Ready", "evidence": [support, {"source": "log", "stance": "supports"}]},
+            {"claim": "Ready", "evidence": [support, {"source": "log", "stance": "supports", "origin": "independent"}]},
         ])
         self.assertTrue(all(r["hold_for_review"] for r in rows))
         self.assertEqual(rows[0]["guardian"]["status"], "RATIFIED")
@@ -149,8 +149,17 @@ class PluginTest(unittest.TestCase):
         self.assertIsNone(rows[1]["guardian"])
         self.assertEqual(rows[1]["unweighted_positions"], [2])
 
+    def test_generated_support_and_unknown_origins_are_audit_only(self):
+        rows = self.invoke(AUDIT, data=[{"claim": "C", "evidence": [
+            {"source": "model", "origin": "synthetic", "stance": "supports", "weight": 1},
+            {"source": "unknown", "stance": "supports", "weight": 1},
+        ]}])
+        self.assertEqual(rows[0]["excluded_positions"], [1, 2])
+        self.assertEqual(rows[0]["guardian"]["evidence_count"], 0)
+        self.assertTrue(rows[0]["hold_for_review"])
+
     def test_invalid_or_duplicate_evidence(self):
-        support = {"source": "report", "stance": "supports", "weight": 0.75}
+        support = {"source": "report", "stance": "supports", "origin": "independent", "weight": 0.75}
         for evidence in [[support, dict(support, source=" Report ")],
                          [dict(support, stance="contradicts")],
                          *[[dict(support, weight=w)] for w in (True, -1, 1.1, "0.7", float("nan"))]]:

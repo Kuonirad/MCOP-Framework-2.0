@@ -31,6 +31,7 @@ def _hypothesis(grounding: float, evidence_count: int = 1) -> Hypothesis:
         h.evidence.append(
             Evidence(
                 content=f"evidence #{i}",
+                origin="independent",
                 source="test",
                 evidence_type="peer_reviewed",
                 weight=0.9,
@@ -116,6 +117,7 @@ def test_check_solution_writes_verdict_to_metadata():
         evidence_chain=[
             Evidence(
                 content="e",
+                origin="independent",
                 source="s",
                 evidence_type="peer_reviewed",
                 weight=0.9,
@@ -137,6 +139,7 @@ def test_check_solution_appends_uncertainty_when_below_threshold():
         evidence_chain=[
             Evidence(
                 content="e",
+                origin="independent",
                 source="s",
                 evidence_type="anecdotal",
                 weight=0.3,

@@ -80,7 +80,7 @@ def test_guardian_check_chain_escalates_on_error_hypothesis():
     guardian = GuardianMetaReasoner()
     chain = ReasoningChain(total_grounding=0.95)
     good = Hypothesis(content="fine", grounding_index=0.95)
-    good.evidence.append(Evidence(content="e", source="s", weight=0.9))
+    good.evidence.append(Evidence(content="e", source="s", origin="independent", weight=0.9))
     chain.add_hypothesis(good)
 
     bad = Hypothesis(content="broke", grounding_index=0.0)

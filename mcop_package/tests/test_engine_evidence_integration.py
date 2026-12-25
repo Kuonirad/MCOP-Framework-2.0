@@ -23,12 +23,14 @@ def _climate_retriever() -> InMemoryEvidenceRetriever:
         corpus=[
             Evidence(
                 content="Anthropogenic CO2 emissions are the dominant driver of recent climate change.",
+                origin="independent",
                 source="IPCC AR6",
                 evidence_type="peer_reviewed",
                 weight=0.95,
             ),
             Evidence(
                 content="Arctic sea ice has retreated since 1979 satellite records began.",
+                origin="independent",
                 source="NASA",
                 evidence_type="documented_observation",
                 weight=0.85,
@@ -81,10 +83,7 @@ def test_disabling_guardian_skips_verdict_metadata():
 
 
 def test_retriever_lifts_grounding_vs_no_retriever():
-    """The retriever should add evidence weight that is at least
-    comparable to the synthetic baseline. Asserting strict inequality
-    on the noisy synthetic fallback would be brittle, so we just
-    confirm both paths run and report non-zero grounding."""
+    """Only independent retrieval can ground these engine runs."""
     problem = Problem(description="Quantify recent climate forcing.")
 
     bare = MCOPEngine(MCOPConfig(max_iterations=2)).solve(problem)
@@ -93,8 +92,8 @@ def test_retriever_lifts_grounding_vs_no_retriever():
         evidence_retriever=_climate_retriever(),
     ).solve(problem)
 
-    assert bare.grounding_index >= 0
-    assert retrieved.grounding_index >= 0
+    assert bare.grounding_index == 0
+    assert retrieved.grounding_index > 0
     # The retrieved path should attach at least one retriever-sourced
     # Evidence to the chain (the synthetic baseline never sets
     # source="IPCC AR6").

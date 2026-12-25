@@ -15,11 +15,44 @@
  */
 
 export interface EvidenceItem {
+  /** Set by the trusted source adapter, never inferred from retrieval. */
+  origin?: 'independent' | 'synthetic' | 'unverified';
   content: string;
   source?: string;
   evidenceType?: string;
   weight?: number;
   metadata?: Record<string, unknown>;
+}
+
+const internalSources = new Set(['', 'internal_analysis', 'chain_analysis', 'mycelial_builder', 'grok-organelle', 'synthetic']);
+const internalTypes = new Set(['reasoning', 'refinement', 'synthetic']);
+
+export function isIndependent(item: EvidenceItem): boolean {
+  return item.origin === 'independent'
+    && !internalSources.has((item.source ?? '').trim().toLowerCase())
+    && !internalTypes.has((item.evidenceType ?? '').trim().toLowerCase())
+    && !item.metadata?.synthetic
+    && (item.metadata?.origin === undefined || item.metadata.origin === 'independent')
+    && (item.weight === undefined || (Number.isFinite(item.weight) && item.weight >= 0 && item.weight <= 1));
+}
+
+/** Treat relevance as a discount, never as independent corroboration. */
+export function independentGrounding(results: readonly RetrievalResult[] = []) {
+  const seen = new Set<string>();
+  let sum = 0;
+  for (const { evidence, similarity } of results) {
+    if (!isIndependent(evidence) || !Number.isFinite(similarity) || similarity <= 0) continue;
+    const key = JSON.stringify([evidence.source, evidence.content]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sum += (evidence.weight ?? 0.5) * Math.min(1, similarity);
+  }
+  return { grounding: seen.size ? sum / seen.size : 0, evidenceCount: seen.size };
+}
+
+function rank(a: RetrievalResult, b: RetrievalResult): number {
+  return Number(isIndependent(b.evidence)) - Number(isIndependent(a.evidence))
+    || b.similarity - a.similarity;
 }
 
 export interface RetrieverConfig {
@@ -126,7 +159,8 @@ export class InMemoryEvidenceRetriever implements EvidenceRetriever {
       scored.push({
         evidence: {
           content: item.content,
-          source: item.source ?? this.name,
+          source: item.source,
+          origin: item.origin ?? 'unverified',
           evidenceType: item.evidenceType,
           weight: item.weight ?? this.config.defaultWeight,
           metadata: {
@@ -140,7 +174,7 @@ export class InMemoryEvidenceRetriever implements EvidenceRetriever {
       });
     }
 
-    scored.sort((a, b) => b.similarity - a.similarity);
+    scored.sort(rank);
     const limit = topK ?? this.config.topK;
     const result = scored.slice(0, limit);
 
@@ -182,14 +216,12 @@ export class CompositeEvidenceRetriever implements EvidenceRetriever {
     for (const r of this.retrievers) {
       for (const result of r.retrieve(query, topK)) {
         const existing = merged.get(result.evidence.content);
-        if (!existing || result.similarity > existing.similarity) {
+        if (!existing || rank(result, existing) < 0) {
           merged.set(result.evidence.content, result);
         }
       }
     }
-    const ranked = [...merged.values()].sort(
-      (a, b) => b.similarity - a.similarity,
-    );
+    const ranked = [...merged.values()].sort(rank);
     const limit = topK ?? this.config.topK;
     return ranked.slice(0, limit);
   }

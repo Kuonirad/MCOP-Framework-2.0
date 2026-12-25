@@ -1,5 +1,9 @@
 # Deployment Guide
 
+## Consequential adapter deployments
+
+Set `MCOP_CONSEQUENTIAL=1` on the server and configure an operator-owned action policy before enabling platform credentials. Follow the [Guardian and independent retention guide](docs/adapters/CONSEQUENTIAL_ACTIONS.md) for provider wiring, evidence migration and failure tests.
+
 ## GitHub Container Registry (GHCR)
 
 Images are automatically built and pushed to `ghcr.io/kuonirad/mcop-framework-2.0` on:

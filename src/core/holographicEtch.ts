@@ -15,10 +15,8 @@ import { createBackgroundLedgerForwarder } from '../ledger/asyncLedgerForwarder'
 
 export interface HolographicEtchConfig {
   /**
-   * Legacy static threshold below which an etch is skipped. Retained for
-   * backward compatibility; the Adaptive Confidence Engine below blends this
-   * floor with alignment, magnitude, and recent-etch variance to produce a
-   * dynamic decision surface.
+   * Minimum cosine for equal-length unit vectors. Other vectors retain
+   * the historical mean-product floor. Receipts always store mean product.
    */
   confidenceFloor?: number;
   /**
@@ -165,13 +163,8 @@ export class HolographicEtch {
       );
       const magnitudeHealth = clamp01(Math.min(ctxMag, synMag));
 
-      const minLen = Math.min(context.length, synthesisVector.length);
-      let dotAcc = 0;
-      for (let i = 0; i < minLen; i++) {
-        dotAcc += context[i] * synthesisVector[i];
-      }
-      const normalizedDelta = dotAcc / (minLen || 1);
-      const staticFloorMargin = clamp01(normalizedDelta - this.confidenceFloor + 1) / 2;
+      const signal = acceptanceSignal(context, synthesisVector, ctxMag, synMag);
+      const staticFloorMargin = clamp01(signal - this.confidenceFloor + 1) / 2;
 
       const recencyStability = this.computeRecencyStability();
 
@@ -186,7 +179,7 @@ export class HolographicEtch {
       const curiosity = this.curiosityBonus * 0.5; // stub → v2.2.1
       const finalScore = clamp01(score + curiosity);
 
-      const accepted = normalizedDelta >= this.confidenceFloor;
+      const accepted = Number.isFinite(signal) && signal >= this.confidenceFloor;
 
       finishTriadSpan(span, {
         'mcop.etch.score': finalScore,
@@ -217,14 +210,8 @@ export class HolographicEtch {
       'mcop.etch.has_note': note !== undefined,
     });
     try {
-      const minLen = Math.min(context.length, synthesisVector.length);
-      let deltaWeight = 0;
-      for (let i = 0; i < minLen; i++) {
-        deltaWeight += context[i] * synthesisVector[i];
-      }
-      const normalizedDelta = deltaWeight / (minLen || 1);
-
-      if (normalizedDelta < this.confidenceFloor) {
+      const signal = acceptanceSignal(context, synthesisVector);
+      if (!Number.isFinite(signal) || !(signal >= this.confidenceFloor)) {
         const skipped: EtchRecord = {
           hash: '',
           deltaWeight: 0,
@@ -243,6 +230,7 @@ export class HolographicEtch {
         return skipped;
       }
 
+      const normalizedDelta = computeNormalizedDelta(context, synthesisVector);
       const eudaimonic = this.scoreEudaimonicEtch(context, synthesisVector, normalizedDelta);
       const payload = { context, synthesisVector, normalizedDelta, note };
       // RFC 8785 canonical JSON: byte-identical with the Python parity etch.
@@ -410,6 +398,23 @@ export class HolographicEtch {
     const variance = Math.max(0, sumSq / count - mean * mean);
     return clamp01(1 - Math.min(1, Math.sqrt(variance)));
   }
+}
+
+// A unit pair's mean product is bounded by 1 / dimension. Calibrate the
+// decision separately so old ledger payloads and replay hashes stay stable.
+function acceptanceSignal(
+  a: ContextTensor,
+  b: number[],
+  normA = magnitude(a),
+  normB = magnitude(b),
+): number {
+  if (a.length !== b.length || !Number.isFinite(normA) || !Number.isFinite(normB)
+      || normA === 0 || normB === 0) return Number.NEGATIVE_INFINITY;
+  if (Math.abs(normA - 1) <= 1e-6 && Math.abs(normB - 1) <= 1e-6) {
+    const similarity = cosineWithMagnitudes(a, b, normA, normB);
+    return Math.max(-1, Math.min(1, similarity));
+  }
+  return computeNormalizedDelta(a, b);
 }
 
 function computeNormalizedDelta(context: ContextTensor, synthesisVector: number[]): number {

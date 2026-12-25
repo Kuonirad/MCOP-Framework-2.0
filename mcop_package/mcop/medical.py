@@ -124,7 +124,7 @@ class MedicalDomainAdapter(BaseDomainAdapter):
         )
 
         # Format evidence chain with medical terminology
-        for evidence in solution.evidence_chain:
+        for evidence in solution.independent_evidence:
             evidence.metadata['clinical_relevance'] = self._assess_clinical_relevance(evidence)
 
         # Add clinical recommendations
@@ -233,14 +233,14 @@ class MedicalDomainAdapter(BaseDomainAdapter):
             "",
             f"PRIMARY DIAGNOSIS: {solution.content.split(chr(10))[0]}",
             f"Clinical Certainty: {solution.confidence * 100:.1f}%",
-            f"Evidence Strength: {solution.grounding_index:.2f}",
+            f"Evidence Strength: {solution.supported_grounding:.2f}",
             "",
             "-" * 60,
             "EVIDENCE CHAIN:",
             "-" * 60
         ]
 
-        for i, evidence in enumerate(solution.evidence_chain[:5], 1):
+        for i, evidence in enumerate(solution.independent_evidence[:5], 1):
             lines.append(f"  {i}. {evidence.content}")
             lines.append(f"     Type: {evidence.evidence_type}, Weight: {evidence.weight:.2f}")
 

@@ -204,24 +204,25 @@ def demo_grounding_analysis():
         confidence=0.85
     )
 
-    # Add evidence of varying quality
+    print("Illustrative source fixtures. No external studies were retrieved.")
+    # Simulate independent records of varying quality.
     hypothesis.add_evidence(Evidence(
         content="Phase 3 RCT showing 95% efficacy",
-        source="NEJM",
+        origin="independent", source="NEJM",
         evidence_type="randomized_controlled_trial",
         weight=1.0
     ))
 
     hypothesis.add_evidence(Evidence(
         content="Large cohort study with 500,000 participants",
-        source="Lancet",
+        origin="independent", source="Lancet",
         evidence_type="cohort_study",
         weight=0.85
     ))
 
     hypothesis.add_evidence(Evidence(
         content="CDC surveillance data",
-        source="CDC",
+        origin="independent", source="CDC",
         evidence_type="observational_data",
         weight=0.75
     ))

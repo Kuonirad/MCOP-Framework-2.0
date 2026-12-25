@@ -33,8 +33,9 @@ def check(guardian, item, index):
     seen = set()
     conflicts = []
     unweighted = []
+    excluded = []
     for pos, entry in enumerate(evidence, 1):
-        if not isinstance(entry, dict) or entry.keys() - {"source", "stance", "weight"}:
+        if not isinstance(entry, dict) or entry.keys() - {"source", "stance", "weight", "origin"}:
             raise ValueError(f"Invalid evidence at item {index}, position {pos}")
         source = label(entry.get("source"), 512).strip().casefold()
         if source in seen:
@@ -45,13 +46,22 @@ def check(guardian, item, index):
                 raise ValueError("Contradictions are flagged separately and take no weight")
             conflicts.append(pos)
         elif entry.get("stance") == "supports":
+            origin = entry.get("origin", "unverified")
+            if origin not in ("unverified", "independent", "synthetic"):
+                raise ValueError("Invalid evidence origin")
+            item = Evidence(id=str(pos), source=source, origin=origin)
+            if not item.is_independent:
+                excluded.append(pos)
+            if "weight" not in entry and not item.is_independent:
+                continue
             if "weight" not in entry:
                 unweighted.append(pos)
                 continue
             weight = entry["weight"]
             if type(weight) not in (int, float) or not 0 <= weight <= 1:
                 raise ValueError("Use a numeric support weight from 0 to 1")
-            claim.add_evidence(Evidence(id=str(pos), source=source, weight=weight))
+            item.weight = weight
+            claim.add_evidence(item)
         else:
             raise ValueError("Expected a stance of supports or contradicts")
 
@@ -61,6 +71,7 @@ def check(guardian, item, index):
         "claim_number": index,
         "guardian": verdict.to_dict() if verdict else None,
         "unweighted_positions": unweighted,
+        "excluded_positions": excluded,
         "contradiction_positions": conflicts,
         "hold_for_review": bool(conflicts) or verdict is None or not verdict.passed,
     }

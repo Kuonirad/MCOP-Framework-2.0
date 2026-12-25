@@ -9,7 +9,7 @@ etch primitives so the Python side can run end-to-end without depending
 on the Next.js/TS app at runtime.
 
 Adapters subclass :class:`BaseMCOPAdapter` and implement
-:meth:`call_platform` to dispatch the refined prompt to a vendor SDK.
+:meth:`_call_platform` to dispatch the refined prompt to a vendor SDK.
 """
 
 from __future__ import annotations
@@ -17,14 +17,18 @@ from __future__ import annotations
 import hashlib
 import math
 import time
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from .consequential import ActionPolicy, authorize_dispatch, consequential_mode
+from ..reasoning_receipts import ReasoningReceipt
 from mcop.canonical_encoding import canonical_digest
 from mcop.triad import (
     content_addressed_trace_id,
     cosine,
     estimate_entropy,
+    etch_acceptance_signal,
     magnitude,
     nova_neo_encode,
 )
@@ -140,6 +144,7 @@ class AdapterResponse:
     result: Any
     merkle_root: str
     provenance: ProvenanceMetadata
+    action_receipt: Optional[ReasoningReceipt] = None
 
 
 @dataclass
@@ -255,7 +260,7 @@ class EtchLedger:
 
     def __init__(
         self,
-        confidence_floor: float = 0.0,
+        confidence_floor: float = 0.65,
         max_etches: int = 4096,
     ) -> None:
         if max_etches <= 0:
@@ -275,7 +280,8 @@ class EtchLedger:
         for i in range(min_len):
             delta += context[i] * synthesis_vector[i]
         normalized = delta / (min_len or 1)
-        if normalized < self._floor:
+        signal = etch_acceptance_signal(context, synthesis_vector)
+        if not (math.isfinite(signal) and signal >= self._floor):
             return EtchRecord(
                 hash="",
                 delta_weight=0.0,
@@ -353,7 +359,7 @@ class BaseMCOPAdapter:
     """
     Abstract base class for Python MCOP adapters.
 
-    Subclasses MUST implement :meth:`call_platform` and
+    Subclasses MUST implement :meth:`_call_platform` and
     :meth:`get_capabilities`. The base class wires the deterministic
     pipeline (encode → resonance → dialectical synthesis → etch) and
     surfaces a uniform :class:`AdapterResponse`.
@@ -369,7 +375,13 @@ class BaseMCOPAdapter:
         stigmergy: Optional[StigmergyStore] = None,
         etch: Optional[EtchLedger] = None,
         dialectical: Optional[DialecticalSynthesizer] = None,
+        *,
+        consequential: bool = False,
+        action_policy: Optional[ActionPolicy] = None,
     ) -> None:
+        self._action_policy = action_policy
+        if (consequential or consequential_mode()) and action_policy is None:
+            raise ValueError("Consequential deployment requires an action policy")
         self.stigmergy = stigmergy or StigmergyStore()
         self.etch = etch or EtchLedger()
         self.dialectical = dialectical or DialecticalSynthesizer()
@@ -382,6 +394,11 @@ class BaseMCOPAdapter:
     def call_platform(
         self, dispatch: PreparedDispatch, request: AdapterRequest
     ) -> Any:
+        if self._action_policy is not None or consequential_mode():
+            raise PermissionError("Use generate for consequential dispatch")
+        return self._call_platform(dispatch, request)
+
+    def _call_platform(self, dispatch: PreparedDispatch, request: AdapterRequest) -> Any:
         raise NotImplementedError
 
     @property
@@ -389,11 +406,24 @@ class BaseMCOPAdapter:
         return self.__class__.__name__
 
     def generate(self, request: AdapterRequest) -> AdapterResponse:
-        dispatch = self.prepare(request)
-        result = self.call_platform(dispatch, request)
+        if request.human_feedback and request.human_feedback.veto:
+            raise HumanVetoError("Human override vetoed this generation")
+        policy = self._action_policy
+        if consequential_mode() and policy is None:
+            raise PermissionError("Consequential deployment requires an action policy")
+        receipt = None
+        if policy is not None:
+            request = deepcopy(request)
+            dispatch = deepcopy(self.prepare(request))
+            receipt = authorize_dispatch(policy, self.platform_name, request, dispatch)
+            result = self._call_platform(dispatch, request)
+        else:
+            dispatch = self.prepare(request)
+            result = self.call_platform(dispatch, request)
         return AdapterResponse(
             result=result,
             merkle_root=dispatch.etch_hash,
+            action_receipt=receipt,
             provenance=dispatch.provenance,
         )
 

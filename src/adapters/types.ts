@@ -76,6 +76,8 @@ export interface ProvenanceMetadata {
 
 /** Outbound response from a platform adapter. */
 export interface AdapterResponse<TResult = unknown> {
+  /** Independently retained action proposal, distinct from merkleRoot (Etch). */
+  actionReceipt?: import('../core/reasoningReceipts').ReasoningReceipt;
   /** Platform-native result payload (image URL, video job, ...). */
   result: TResult;
   /** Top-level Merkle root for downstream consumers (etch hash). */

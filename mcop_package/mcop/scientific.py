@@ -152,17 +152,17 @@ class ScientificDomainAdapter(BaseDomainAdapter):
     def _assess_reproducibility(self, solution: Solution) -> Dict[str, Any]:
         """Assess reproducibility of proposed research."""
         notes = {
-            'reproducibility_score': solution.grounding_index,
+            'reproducibility_score': solution.supported_grounding,
             'concerns': [],
             'strengths': []
         }
 
-        if solution.grounding_index >= 0.8:
+        if solution.supported_grounding >= 0.8:
             notes['strengths'].append("Strong evidence base supports reproducibility")
-        elif solution.grounding_index < 0.5:
+        elif solution.supported_grounding < 0.5:
             notes['concerns'].append("Limited evidence may affect reproducibility")
 
-        if len(solution.evidence_chain) >= 3:
+        if len(solution.independent_evidence) >= 3:
             notes['strengths'].append("Multiple lines of evidence")
         else:
             notes['concerns'].append("Consider gathering additional evidence")
@@ -241,14 +241,14 @@ class ScientificDomainAdapter(BaseDomainAdapter):
             solution.content.split('\n')[0] if solution.content else "No abstract generated",
             "",
             f"Confidence Level: {solution.confidence * 100:.1f}%",
-            f"Evidence Strength: {solution.grounding_index:.2f}",
+            f"Evidence Strength: {solution.supported_grounding:.2f}",
             "",
             "BACKGROUND & RATIONALE",
             "-" * 70
         ]
 
         # Add evidence as background
-        for i, evidence in enumerate(solution.evidence_chain[:3], 1):
+        for i, evidence in enumerate(solution.independent_evidence[:3], 1):
             lines.append(f"  {i}. {evidence.content}")
 
         lines.extend([

@@ -10,6 +10,7 @@
 export * from './types';
 export * from './dialecticalSynthesizer';
 export * from './baseAdapter';
+export type { ActionPolicy } from './consequential';
 export * from './openAICompatibleChatClient';
 export * from './openAICompatibleMCOPAdapter';
 export * from './magnificAdapter';

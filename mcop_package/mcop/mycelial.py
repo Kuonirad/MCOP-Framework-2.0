@@ -364,6 +364,7 @@ class MycelialChainBuilder:
         evidence = Evidence(
             content=f"Refinement step {hypothesis.iteration + 1}",
             source="mycelial_builder",
+            origin="synthetic",
             evidence_type="refinement",
             weight=0.5 + hypothesis.iteration * 0.05
         )
@@ -378,7 +379,7 @@ class MycelialChainBuilder:
     ) -> float:
         """Default evaluation: based on evidence and iteration."""
         base = hypothesis.confidence
-        evidence_bonus = min(0.3, len(hypothesis.evidence) * 0.05)
+        evidence_bonus = min(0.3, len(hypothesis.independent_evidence) * 0.05)
         iteration_penalty = hypothesis.iteration * 0.02  # Slight penalty for depth
 
         return min(1.0, max(0.0, base + evidence_bonus - iteration_penalty))

@@ -24,19 +24,19 @@ def climate_corpus() -> list[Evidence]:
     return [
         Evidence(
             content="Anthropogenic CO2 emissions are the dominant driver of climate change.",
-            source="IPCC AR6",
+            origin="independent", source="IPCC AR6",
             evidence_type="peer_reviewed",
             weight=0.95,
         ),
         Evidence(
             content="Arctic sea ice has retreated since the satellite record began in 1979.",
-            source="NASA Earth Observatory",
+            origin="independent", source="NASA Earth Observatory",
             evidence_type="documented_observation",
             weight=0.85,
         ),
         Evidence(
             content="Tomatoes are a fruit in the botanical sense.",
-            source="trivia",
+            origin="independent", source="trivia",
             evidence_type="anecdotal",
             weight=0.2,
         ),

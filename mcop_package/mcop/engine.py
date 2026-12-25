@@ -98,7 +98,7 @@ class MCOPEngine:
 
         # Optional evidence retriever — when supplied, every call into
         # _gather_evidence() will request additional Evidence items and
-        # merge them alongside the synthetic baseline. Retrieved items
+        # fall back to audit-only reasoning on a miss. Retrieved items
         # never overwrite human-supplied evidence already on the
         # hypothesis.
         self.evidence_retriever = evidence_retriever
@@ -194,15 +194,11 @@ class MCOPEngine:
         # artefact against the configured grounding bar. Verdicts are
         # attached to metadata; never used to silently drop content.
         if self.guardian is not None:
+            # Audit every validated chain, including those lost in diversity selection.
+            self._aggregate_chain_verdicts(solution, validated_chains)
             verdict = self.guardian.check_solution(solution)
             if self.config.verbose:
                 logger.debug("Guardian solution verdict: %s", verdict.to_dict())
-
-            # Leverage the per-chain verdicts recorded during validation:
-            # roll them up into a solution-level summary and propagate any
-            # human-review escalation (e.g. an errored chain) onto the
-            # solution so it cannot be ratified while a chain is unresolved.
-            self._aggregate_chain_verdicts(solution, diverse_chains)
 
         # Reset retriever cache between solve() invocations to keep
         # this engine instance reusable without leaking per-call state.
@@ -328,7 +324,9 @@ class MCOPEngine:
                         break
 
                     # Check for completion
-                    if confidence >= context.confidence_threshold:
+                    if (confidence >= context.confidence_threshold
+                            and refined.supported_grounding >= context.grounding_threshold
+                            and refined.independent_evidence):
                         refined.state = EpistemicState.VALIDATED
                         chain.is_complete = True
                         break
@@ -432,6 +430,7 @@ class MCOPEngine:
             evidence.append(Evidence(
                 content=f"Initial analysis of: {hypothesis.content[:50]}",
                 source="internal_analysis",
+                origin="synthetic",
                 evidence_type="reasoning",
                 weight=0.5
             ))
@@ -439,6 +438,7 @@ class MCOPEngine:
             evidence.append(Evidence(
                 content=f"Refinement evidence for iteration {hypothesis.iteration}",
                 source="chain_analysis",
+                origin="synthetic",
                 evidence_type="refinement",
                 weight=0.6
             ))
@@ -514,7 +514,7 @@ class MCOPEngine:
         for chain in chains:
             chain._update_total_grounding()
 
-            if chain.total_grounding >= context.grounding_threshold:
+            if chain.total_grounding > 0 and chain.total_grounding >= context.grounding_threshold:
                 # Mark best hypothesis as validated
                 best = max(
                     chain.get_active_hypotheses(),
@@ -610,10 +610,16 @@ class MCOPEngine:
         # was invisible to the later diversity gate and a second chain of the
         # same mode could slip through — silently defeating the anti-anchoring
         # guarantee. We now record each mode as it is preserved.
-        modes_seen = {self._chain_mode(sorted_chains[0])}
+        def perspective(chain: ReasoningChain):
+            # An auxiliary mode can reuse a built-in enum. Keep its distinct
+            # perspective even when all branches have zero support.
+            root = chain.hypotheses[0] if chain.hypotheses else None
+            return (self._chain_mode(chain), root.metadata.get("source_mode_name") if root else None)
+
+        modes_seen = {perspective(sorted_chains[0])}
 
         for chain in sorted_chains[1:]:
-            chain_mode = self._chain_mode(chain)
+            chain_mode = perspective(chain)
             if len(preserved) >= self.config.min_alternatives:
                 # Beyond the minimum, only admit chains that broaden mode
                 # coverage — that is the orthogonal-perspective contract.
@@ -707,9 +713,9 @@ class MCOPEngine:
         all_evidence: List[Evidence] = []
         seen_evidence: set = set()
         for chain in chains:
-            for h in chain.hypotheses:
+            for h in chain.get_active_hypotheses():
                 for e in h.evidence:
-                    key = e.id or (e.content, e.source)
+                    key = (e.is_independent, e.id or (e.content, e.source))
                     if key in seen_evidence:
                         continue
                     seen_evidence.add(key)
@@ -727,7 +733,9 @@ class MCOPEngine:
 
         # Build alternative solutions
         alternatives = []
-        for chain in chains[1:]:  # Skip best chain
+        for chain in chains:
+            if chain is best_chain:
+                continue
             active = chain.get_active_hypotheses()
             if active:
                 alt_best = max(active, key=lambda h: h.confidence)
@@ -735,7 +743,8 @@ class MCOPEngine:
                     problem_id=context.problem.id,
                     content=alt_best.content,
                     confidence=alt_best.confidence,
-                    grounding_index=chain.total_grounding
+                    grounding_index=chain.total_grounding,
+                    evidence_chain=[e for h in active for e in h.independent_evidence],
                 ))
 
         # Identify key uncertainties
@@ -761,10 +770,13 @@ class MCOPEngine:
             confidence=best_hypothesis.confidence if best_hypothesis else 0.0,
             grounding_index=max_grounding,
             reasoning_chains=chains,
-            evidence_chain=all_evidence[:10],  # Top 10 evidence items
+            # Keep audit-only items separate from the support budget.
+            evidence_chain=[e for e in all_evidence if e.is_independent][:10],
+            audit_evidence=[e for e in all_evidence if not e.is_independent][:10],
             alternative_solutions=alternatives[:3],  # Top 3 alternatives
             key_uncertainties=uncertainties
         )
+        solution.grounding_index = solution.supported_grounding
         solution.metadata["diversity"] = diversity
 
         return solution
@@ -782,7 +794,7 @@ class MCOPEngine:
             f"\nSupporting Evidence:"
         ]
 
-        for i, e in enumerate(hypothesis.evidence[:5], 1):
+        for i, e in enumerate(hypothesis.independent_evidence[:5], 1):
             parts.append(f"  {i}. {e.content} (weight: {e.weight:.2f})")
 
         return "\n".join(parts)

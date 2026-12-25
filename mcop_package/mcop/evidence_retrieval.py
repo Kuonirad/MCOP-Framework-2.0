@@ -129,6 +129,11 @@ class RetrievalResult:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
+def _rank(result: RetrievalResult):
+    # An internal observation cannot displace a source before the top-k cut.
+    return (result.evidence.is_independent, result.similarity)
+
+
 class EvidenceRetriever(ABC):
     """Abstract base for automated evidence retrievers.
 
@@ -232,10 +237,12 @@ class InMemoryEvidenceRetriever(EvidenceRetriever):
             scored.append(
                 RetrievalResult(
                     evidence=Evidence(
+                        id=evidence.id,
+                        origin=evidence.origin,
                         content=evidence.content,
-                        source=evidence.source or self.name,
+                        source=evidence.source,
                         evidence_type=evidence.evidence_type,
-                        weight=evidence.weight or self.config.default_weight,
+                        weight=evidence.weight,
                         metadata={
                             **evidence.metadata,
                             "retriever": self.name,
@@ -247,7 +254,7 @@ class InMemoryEvidenceRetriever(EvidenceRetriever):
                 )
             )
 
-        scored.sort(key=lambda r: r.similarity, reverse=True)
+        scored.sort(key=_rank, reverse=True)
         limit = top_k or self.config.top_k
         results = scored[:limit]
 
@@ -296,10 +303,10 @@ class CompositeEvidenceRetriever(EvidenceRetriever):
                 key = result.evidence.content
                 # Keep the highest-similarity hit per evidence content
                 existing = merged.get(key)
-                if existing is None or result.similarity > existing.similarity:
+                if existing is None or _rank(result) > _rank(existing):
                     merged[key] = result
 
-        ranked = sorted(merged.values(), key=lambda r: r.similarity, reverse=True)
+        ranked = sorted(merged.values(), key=_rank, reverse=True)
         limit = top_k or self.config.top_k
         return ranked[:limit]
 

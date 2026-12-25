@@ -7,6 +7,8 @@ defined in :mod:`mcop.triad` to guarantee bit-identical encoding semantics
 with the TypeScript adapters under ``src/adapters``.
 """
 
+from .receipt_custodian import ReceiptCustodian
+from .consequential import ActionPolicy
 from .base_adapter import (
     AdapterCapabilities,
     AdapterRequest,
@@ -36,6 +38,8 @@ from .higgsfield_adapter import (
 )
 
 __all__ = [
+    "ActionPolicy",
+    "ReceiptCustodian",
     "AdapterCapabilities",
     "AdapterRequest",
     "AdapterResponse",

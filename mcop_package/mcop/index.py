@@ -131,13 +131,13 @@ class GroundingCalculator:
         - d = diminishing factor
         - i = evidence index
         """
-        if len(hypothesis.evidence) < self.min_evidence_for_grounding:
+        if len(hypothesis.independent_evidence) < self.min_evidence_for_grounding:
             return 0.0
 
         weighted_sum = 0.0
         weight_total = 0.0
 
-        for i, evidence in enumerate(hypothesis.evidence):
+        for i, evidence in enumerate(hypothesis.independent_evidence):
             # Get base weight from hierarchy
             base_weight = self.hierarchy.get_weight(evidence.evidence_type)
 
@@ -168,12 +168,11 @@ class GroundingCalculator:
         if not chain.hypotheses:
             return 0.0
 
-        # Calculate individual groundings
-        groundings = []
-        for h in chain.hypotheses:
-            if h.grounding_index == 0:
-                h.grounding_index = self.calculate_hypothesis_grounding(h)
-            groundings.append(h.grounding_index)
+        # Recompute from active support. A cached score may predate an origin change.
+        groundings = [self.calculate_hypothesis_grounding(h)
+                      for h in chain.get_active_hypotheses()]
+        if not any(groundings):
+            return 0.0
 
         # Base: weighted average (later hypotheses weighted more)
         weighted_sum = 0.0
@@ -196,13 +195,13 @@ class GroundingCalculator:
 
     def _calculate_coherence(self, chain: ReasoningChain) -> float:
         """Calculate evidence coherence across the chain."""
-        if len(chain.hypotheses) < 2:
+        if len(chain.get_active_hypotheses()) < 2:
             return 0.0
 
         # Check for evidence type consistency
         all_types = []
-        for h in chain.hypotheses:
-            all_types.extend(e.evidence_type for e in h.evidence)
+        for h in chain.get_active_hypotheses():
+            all_types.extend(e.evidence_type for e in h.independent_evidence)
 
         if not all_types:
             return 0.0
@@ -272,7 +271,7 @@ class GroundingAnalyzer:
         )
 
         # Break down evidence
-        for evidence in hypothesis.evidence:
+        for evidence in hypothesis.independent_evidence:
             weight = self.calculator.hierarchy.get_weight(evidence.evidence_type)
             report.evidence_breakdown.append({
                 'content': evidence.content[:50] + '...' if len(evidence.content) > 50 else evidence.content,
@@ -283,7 +282,7 @@ class GroundingAnalyzer:
             })
 
         # Identify strengths
-        high_quality = [e for e in hypothesis.evidence if e.weight >= 0.8]
+        high_quality = [e for e in hypothesis.independent_evidence if e.weight >= 0.8]
         if high_quality:
             report.strengths.append(f"{len(high_quality)} high-quality evidence items")
 
@@ -291,10 +290,10 @@ class GroundingAnalyzer:
             report.strengths.append("Strong overall grounding")
 
         # Identify weaknesses
-        if len(hypothesis.evidence) < 3:
+        if len(hypothesis.independent_evidence) < 3:
             report.weaknesses.append("Limited evidence base")
 
-        low_quality = [e for e in hypothesis.evidence if e.weight < 0.4]
+        low_quality = [e for e in hypothesis.independent_evidence if e.weight < 0.4]
         if low_quality:
             report.weaknesses.append(f"{len(low_quality)} low-quality evidence items")
 
@@ -326,7 +325,7 @@ class GroundingAnalyzer:
                 'hypothesis_id': h.id,
                 'content': h.content[:50] + '...',
                 'grounding': h_grounding,
-                'evidence_count': len(h.evidence),
+                'evidence_count': len(h.independent_evidence),
                 'state': h.state.name
             })
 
@@ -368,7 +367,7 @@ class GroundingAnalyzer:
                 'id': h.id,
                 'content': h.content[:40] + '...',
                 'grounding': grounding,
-                'evidence_count': len(h.evidence),
+                'evidence_count': len(h.independent_evidence),
                 'mode': h.mode.name
             })
 

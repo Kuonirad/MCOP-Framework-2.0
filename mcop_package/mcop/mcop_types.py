@@ -10,6 +10,7 @@ from typing import List, Dict, Any, Optional, Callable
 from enum import Enum, auto
 from abc import ABC, abstractmethod
 import uuid
+import math
 from datetime import datetime
 
 
@@ -55,8 +56,47 @@ class Evidence:
     timestamp: datetime = field(default_factory=datetime.now)
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    # Only the trusted ingestion layer may attest independent origin.
+    origin: str = "unverified"
+
+    @property
+    def is_independent(self) -> bool:
+        return (
+            self.origin == "independent"
+            and self.source.strip().casefold() not in {
+                "", "internal_analysis", "chain_analysis", "mycelial_builder", "grok-organelle", "synthetic"
+            }
+            and self.evidence_type.strip().casefold() not in {"reasoning", "refinement", "synthetic"}
+            and not self.metadata.get("synthetic")
+            and self.metadata.get("origin", "independent") == "independent"
+            and type(self.weight) in (int, float) and 0 <= self.weight <= 1
+        )
+
+    def audit_record(self) -> Dict[str, Any]:
+        return {
+            "id": self.id, "content": self.content, "source": self.source,
+            "type": self.evidence_type, "weight": self.weight,
+            "origin": self.origin if self.is_independent or self.origin == "synthetic" else "unverified",
+        }
+
     def __repr__(self):
         return f"Evidence({self.id}: {self.content[:50]}... weight={self.weight:.2f})"
+
+
+def independent_support(items: List[Evidence]) -> List[Evidence]:
+    """Filter before ranking, counting or normalizing. Count each observation once."""
+    unique = {}
+    for item in items:
+        if item.is_independent:
+            unique.setdefault(item.id or (item.source, item.content), item)
+    return list(unique.values())
+
+
+def supported_grounding(score: float, items: List[Evidence]) -> float:
+    """Do not let a stale or supplied score exceed the support behind it."""
+    if not items or not math.isfinite(score):
+        return 0.0
+    return max(0.0, min(score, sum(e.weight for e in items) / len(items)))
 
 
 @dataclass
@@ -77,6 +117,14 @@ class Hypothesis:
     iteration: int = 0
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def independent_evidence(self) -> List[Evidence]:
+        return independent_support(self.evidence)
+
+    @property
+    def supported_grounding(self) -> float:
+        return supported_grounding(self.grounding_index, self.independent_evidence)
+
     def add_evidence(self, evidence: Evidence):
         """Add evidence and update grounding index."""
         self.evidence.append(evidence)
@@ -84,12 +132,7 @@ class Hypothesis:
 
     def _update_grounding(self):
         """Recalculate grounding index based on evidence."""
-        if not self.evidence:
-            self.grounding_index = 0.0
-            return
-
-        total_weight = sum(e.weight for e in self.evidence)
-        self.grounding_index = min(1.0, total_weight / len(self.evidence))
+        self.grounding_index = supported_grounding(1.0, self.independent_evidence)
 
     def __repr__(self):
         return (f"Hypothesis({self.id}: {self.content[:40]}... "
@@ -126,7 +169,7 @@ class ReasoningChain:
 
         active = [h for h in self.hypotheses if h.state not in INACTIVE_STATES]
         if active:
-            self.total_grounding = sum(h.grounding_index for h in active) / len(active)
+            self.total_grounding = sum(h.supported_grounding for h in active) / len(active)
         else:
             # Every hypothesis was pruned or errored — no live grounding.
             self.total_grounding = 0.0
@@ -174,16 +217,33 @@ class Solution:
     key_uncertainties: List[str] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    # Audit-only reasoning never consumes a slot in the support budget.
+    audit_evidence: List[Evidence] = field(default_factory=list)
+
+    def __post_init__(self):
+        self.audit_evidence.extend(e for e in self.evidence_chain if not e.is_independent)
+        self.evidence_chain = independent_support(self.evidence_chain)
+
+    @property
+    def independent_evidence(self) -> List[Evidence]:
+        return independent_support(self.evidence_chain)
+
+    @property
+    def excluded_evidence(self) -> List[Evidence]:
+        return self.audit_evidence + [e for e in self.evidence_chain if not e.is_independent]
+
+    @property
+    def supported_grounding(self) -> float:
+        return supported_grounding(self.grounding_index, self.independent_evidence)
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert solution to dictionary for output."""
         return {
             'solution': self.content,
             'confidence': f"{self.confidence * 100:.1f}%",
-            'grounding_index': f"{self.grounding_index:.2f}",
-            'evidence_chain': [
-                {'content': e.content, 'source': e.source, 'weight': e.weight}
-                for e in self.evidence_chain
-            ],
+            'grounding_index': f"{self.supported_grounding:.2f}",
+            'evidence_chain': [e.audit_record() for e in self.independent_evidence],
+            'audit_evidence': [e.audit_record() for e in self.excluded_evidence],
             'alternatives': [
                 {'content': alt.content, 'confidence': f"{alt.confidence * 100:.1f}%"}
                 for alt in self.alternative_solutions

@@ -43,6 +43,8 @@ def create_evidence_from_dict(data: Dict[str, Any]) -> Evidence:
     """Create an Evidence object from a dictionary."""
     return Evidence(
         content=data.get('content', ''),
+        origin=data.get('origin', 'unverified'),
+        **({'id': data['id']} if data.get('id') else {}),
         source=data.get('source', ''),
         evidence_type=data.get('type', data.get('evidence_type', '')),
         weight=data.get('weight', 0.5),
@@ -57,21 +59,14 @@ def export_solution_to_json(solution: Solution, filepath: str):
         'problem_id': solution.problem_id,
         'content': solution.content,
         'confidence': solution.confidence,
-        'grounding_index': solution.grounding_index,
-        'evidence_chain': [
-            {
-                'content': e.content,
-                'source': e.source,
-                'type': e.evidence_type,
-                'weight': e.weight
-            }
-            for e in solution.evidence_chain
-        ],
+        'grounding_index': solution.supported_grounding,
+        'evidence_chain': [e.audit_record() for e in solution.independent_evidence],
+        'audit_evidence': [e.audit_record() for e in solution.excluded_evidence],
         'alternative_solutions': [
             {
                 'content': alt.content,
                 'confidence': alt.confidence,
-                'grounding_index': alt.grounding_index
+                'grounding_index': alt.supported_grounding
             }
             for alt in solution.alternative_solutions
         ],
@@ -103,8 +98,8 @@ def calculate_solution_quality(solution: Solution) -> Dict[str, Any]:
     """Calculate overall quality metrics for a solution."""
     quality = {
         'confidence_score': solution.confidence,
-        'grounding_score': solution.grounding_index,
-        'evidence_count': len(solution.evidence_chain),
+        'grounding_score': solution.supported_grounding,
+        'evidence_count': len(solution.independent_evidence),
         'alternatives_count': len(solution.alternative_solutions),
         'uncertainties_count': len(solution.key_uncertainties)
     }
@@ -112,8 +107,8 @@ def calculate_solution_quality(solution: Solution) -> Dict[str, Any]:
     # Calculate composite score
     composite = (
         solution.confidence * 0.4 +
-        solution.grounding_index * 0.4 +
-        min(1.0, len(solution.evidence_chain) / 5) * 0.1 +
+        solution.supported_grounding * 0.4 +
+        min(1.0, len(solution.independent_evidence) / 5) * 0.1 +
         min(1.0, len(solution.alternative_solutions) / 3) * 0.1
     )
 

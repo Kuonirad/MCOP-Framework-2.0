@@ -17,7 +17,7 @@ Run `python3 -ESB scripts/audit.py` from this skill directory with a UTF-8 JSON 
 ```json
 [
   {"claim":"The build is ready","evidence":[
-    {"source":"test log","stance":"supports","weight":0.8},
+    {"source":"test log","stance":"supports","origin":"independent","weight":0.8},
     {"source":"deployment log","stance":"contradicts"}
   ]},
   {"claim":"The fallback passed","evidence":[]}
@@ -30,6 +30,8 @@ Use 1–128 claims and up to 64 distinct source labels per claim, with at most 8
 
 Report `hold_for_review` first. Positions refer to the original per-claim evidence list, starting at 1. Identify contradictory sources even if the numeric support cleared the threshold. Missing support weights defer the whole numeric assessment. Ask for those weights only if a score is needed.
 
-Guardian averages the supplied support weights. Its default threshold is 0.70. A result below 0.50 or no supporting evidence requires human review. From 0.50 to just below 0.70 the claim is contested. At or above 0.70 the supporting weights pass. The plugin also holds any contested claim, contradiction or incomplete score for review. Displayed values are rounded, so use the returned status for boundary cases.
+Mark supporting observations as `"origin":"independent"` only when the source was obtained independently of the reasoning being evaluated. Mark model-generated reasoning as `"synthetic"`. Missing origin defaults to `"unverified"`. Report `excluded_positions` separately. Only independent support contributes to the average or requires a weight. Contradictions still trigger review.
+
+Guardian averages the independent support weights. Its default threshold is 0.70. A result below 0.50 or no supporting evidence requires human review. From 0.50 to just below 0.70 the claim is contested. At or above 0.70 the supporting weights pass. The plugin also holds any contested claim, contradiction or incomplete score for review. Displayed values are rounded, so use the returned status for boundary cases.
 
 A passing score describes the supplied weights. It does not verify sources, measure truth probability or authorize an action. Explain the risk of relying on a single source when applicable.

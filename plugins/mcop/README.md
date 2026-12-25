@@ -16,7 +16,7 @@ Start a new session. Select MCOP Framework and try either prompt.
 
 > Record these decisions and return the exact input and receipt. Step 1 had context “Build passed” and decision “Stage it”. Step 2 had context “Smoke tests failed” and decision “Pause the rollout”. Now change only the second decision to “Roll back” and replay against the original receipt.
 
-> Audit the claim “The build is ready”. The test log supports it with weight 0.8. The deployment log contradicts it. Explain why the decision needs review.
+> Audit the claim “The build is ready”. The independently collected test log supports it with weight 0.8. The deployment log contradicts it. Explain why the decision needs review.
 
 For the first example, use the IDs "1" and "2" and the exact capitalization above. The initial root is `6bf9a211c71b7bb9646b0af2c0c6f18680c6fa959dda8bb1ec416a0718e50272`. Replay should report a difference at step 2. In the second example, the support weight clears Guardian's 0.70 threshold. The conflicting log still holds the claim for review.
 
@@ -25,7 +25,7 @@ For the first example, use the IDs "1" and "2" and the exact capitalization abov
 | Workflow | Input | Output | Limit |
 | --- | --- | --- | --- |
 | [Trace replay](skills/trace-replay/SKILL.md) | Ordered IDs, contexts, decisions and an optional prior receipt | Trace and etch hashes, final root or first difference | A separately retained root helps detect replacement of both log and receipt. No identity or time attestation. |
-| [Evidence audit](skills/evidence-audit/SKILL.md) | Claims, source labels, stances and explicit support weights | Grounding index, Guardian verdict and review flags | Scores depend on supplied weights. No automatic fact checking or source retrieval. |
+| [Evidence audit](skills/evidence-audit/SKILL.md) | Claims, source labels, origins, stances and explicit support weights | Grounding index, Guardian verdict and review flags | Scores depend on supplied weights. No automatic fact checking or source retrieval. |
 
 The `mcop-trace-v1` format uses the MCOP protocol 2.4.0 hash backend with 32 normalized dimensions. Each step encodes its context and decision independently. Holographic Etch runs with a zero confidence floor so that every decision receives an etch hash. Stigmergy v5 binds the ID, vectors, weight, format, protocol and etch hash to its previous trace. The receipt omits raw text and time. Keep the source log and a trusted copy of the root for future checks.
 

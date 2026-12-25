@@ -15,9 +15,29 @@ describe('CouncilScorer', () => {
   };
 
   it('should score a high-quality output as ratified', () => {
-    const score = CouncilScorer.score(validOutput);
+    const retriever = new InMemoryEvidenceRetriever([{
+      content: validOutput.consensus + ' ' + validOutput.reasoning,
+      weight: 1, source: 'independent test fixture', origin: 'independent',
+    }]);
+    const score = CouncilScorer.score(validOutput, { retriever });
     expect(score.total).toBeGreaterThanOrEqual(0.8);
     expect(score.verdict).toBe('ratified');
+  });
+
+  it('keeps length, dissent and generated text out of grounding', () => {
+    const guardian = new GuardianMetaReasoner();
+    const retriever = new InMemoryEvidenceRetriever([
+      { content: validOutput.reasoning, origin: 'synthetic', source: 'model', weight: 1 },
+      { content: validOutput.consensus, source: 'unverified', weight: 1 },
+    ]);
+    const score = CouncilScorer.score(validOutput, { guardian, retriever, ratifyThreshold: 0 });
+    expect(score.dimensions.grounding).toBe(0);
+    expect(score.retrievedEvidence).toHaveLength(0);
+    expect(score.auditEvidence).toHaveLength(2);
+    expect(score.guardian?.evidenceCount).toBe(0);
+    expect(score.guardian?.requiresHumanReview).toBe(true);
+    expect(score.verdict).not.toBe('ratified');
+    expect(guardian.checkCouncil(validOutput, score, { evidenceCount: 9 }).passed).toBe(false);
   });
 
   it('should score an output without dissent lower on diversity', () => {
@@ -41,6 +61,7 @@ describe('CouncilScorer', () => {
         {
           content:
             'Meta-layers provide deterministic audit trails for triad outputs.',
+          origin: 'independent',
           source: 'audit-log',
           evidenceType: 'peer_reviewed',
           weight: 0.9,

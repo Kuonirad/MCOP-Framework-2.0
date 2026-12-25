@@ -331,7 +331,7 @@ class GrokImageMCOPAdapter(BaseMCOPAdapter):
         )
         return self.generate(request)
 
-    def call_platform(
+    def _call_platform(
         self, dispatch: PreparedDispatch, request: AdapterRequest
     ) -> GrokImageResult:
         if isinstance(request, GrokImageRequest):

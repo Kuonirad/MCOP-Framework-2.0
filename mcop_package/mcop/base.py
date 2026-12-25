@@ -170,6 +170,8 @@ class CausalMode(BaseReasoningMode):
         """Refine causal hypothesis with new evidence."""
         for e in evidence:
             hypothesis.add_evidence(e)
+            if not e.is_independent:
+                continue
 
             # Adjust confidence based on evidence support
             if e.weight > 0.7:
@@ -187,11 +189,11 @@ class CausalMode(BaseReasoningMode):
     ) -> float:
         """Evaluate causal hypothesis strength."""
         base_score = hypothesis.confidence
-        grounding_bonus = hypothesis.grounding_index * 0.3
+        grounding_bonus = hypothesis.supported_grounding * 0.3
 
         # Causal chains benefit from temporal evidence
         temporal_evidence = [
-            e for e in hypothesis.evidence
+            e for e in hypothesis.independent_evidence
             if 'temporal' in e.metadata.get('type', '')
         ]
         temporal_bonus = min(0.2, len(temporal_evidence) * 0.05)
@@ -272,6 +274,8 @@ class StructuralMode(BaseReasoningMode):
         """Refine structural hypothesis with evidence."""
         for e in evidence:
             hypothesis.add_evidence(e)
+            if not e.is_independent:
+                continue
 
             # Structural hypotheses benefit from pattern consistency
             if 'pattern_match' in e.metadata:
@@ -287,7 +291,7 @@ class StructuralMode(BaseReasoningMode):
     ) -> float:
         """Evaluate structural hypothesis."""
         base_score = hypothesis.confidence
-        grounding_bonus = hypothesis.grounding_index * 0.25
+        grounding_bonus = hypothesis.supported_grounding * 0.25
 
         # Bonus for structural consistency across evidence
         consistency_score = self._calculate_consistency(hypothesis)
@@ -316,11 +320,11 @@ class StructuralMode(BaseReasoningMode):
 
     def _calculate_consistency(self, hypothesis: Hypothesis) -> float:
         """Calculate structural consistency score."""
-        if len(hypothesis.evidence) < 2:
+        if len(hypothesis.independent_evidence) < 2:
             return 0.0
 
         # Simple consistency: more evidence = more consistent
-        return min(0.2, len(hypothesis.evidence) * 0.04)
+        return min(0.2, len(hypothesis.independent_evidence) * 0.04)
 
 
 class SelectiveMode(BaseReasoningMode):
@@ -368,6 +372,8 @@ class SelectiveMode(BaseReasoningMode):
         """Refine selective hypothesis."""
         for e in evidence:
             hypothesis.add_evidence(e)
+            if not e.is_independent:
+                continue
 
             # Selective mode: evidence either supports or eliminates
             if e.weight > 0.6:
@@ -451,6 +457,8 @@ class CompositionalMode(BaseReasoningMode):
         """Refine compositional hypothesis."""
         for e in evidence:
             hypothesis.add_evidence(e)
+            if not e.is_independent:
+                continue
 
             # Compositional: each step validated increases confidence
             if 'step_validated' in e.metadata:
@@ -466,12 +474,12 @@ class CompositionalMode(BaseReasoningMode):
     ) -> float:
         """Evaluate compositional hypothesis."""
         base_score = hypothesis.confidence
-        grounding_bonus = hypothesis.grounding_index * 0.3
+        grounding_bonus = hypothesis.supported_grounding * 0.3
 
         # Bonus for step completion
         steps = hypothesis.metadata.get('steps', [])
         validated_steps = len([
-            e for e in hypothesis.evidence
+            e for e in hypothesis.independent_evidence
             if 'step_validated' in e.metadata
         ])
 

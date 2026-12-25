@@ -32,6 +32,7 @@ from typing import Iterable, List, Optional
 
 from .mcop_types import (
     EpistemicState,
+    independent_support,
     Hypothesis,
     ReasoningChain,
     Solution,
@@ -172,8 +173,8 @@ class GuardianMetaReasoner:
     def check_hypothesis(self, hypothesis: Hypothesis) -> GuardianVerdict:
         """Score one hypothesis against the configured grounding bar."""
         self._checks_performed += 1
-        grounding = float(hypothesis.grounding_index or 0.0)
-        evidence_count = len(hypothesis.evidence)
+        grounding = hypothesis.supported_grounding
+        evidence_count = len(hypothesis.independent_evidence)
 
         verdict = self._verdict_from_grounding(
             grounding=grounding,
@@ -213,7 +214,11 @@ class GuardianMetaReasoner:
 
         # Aggregate evidence across active hypotheses.
         active = chain.get_active_hypotheses()
-        evidence_count = sum(len(h.evidence) for h in active)
+        evidence_count = len(independent_support([e for h in active for e in h.evidence]))
+        if active:
+            grounding = min(grounding, sum(h.supported_grounding for h in active) / len(active))
+        else:
+            grounding = 0.0
 
         verdict = self._verdict_from_grounding(
             grounding=grounding,
@@ -255,8 +260,8 @@ class GuardianMetaReasoner:
     def check_solution(self, solution: Solution) -> GuardianVerdict:
         """Score a synthesized solution against the grounding bar."""
         self._checks_performed += 1
-        grounding = float(solution.grounding_index or 0.0)
-        evidence_count = len(solution.evidence_chain)
+        grounding = solution.supported_grounding
+        evidence_count = len(solution.independent_evidence)
 
         verdict = self._verdict_from_grounding(
             grounding=grounding,
@@ -264,6 +269,14 @@ class GuardianMetaReasoner:
             subject_kind="solution",
             evidence_count=evidence_count,
         )
+
+        summary = solution.metadata.get("guardian", {}).get("chain_summary", {})
+        if (summary.get("chains_requiring_human_review") or summary.get("errored_chains")
+                or any(c.metadata.get("guardian", {}).get("requires_human_review")
+                       or c.metadata.get("errors") for c in solution.reasoning_chains)):
+            verdict.status = GuardianStatus.REQUIRES_HUMAN_REVIEW
+            verdict.requires_human_review = True
+            verdict.notes.append("Unresolved chain escalation requires human review.")
 
         if not solution.alternative_solutions:
             verdict.notes.append(
@@ -316,7 +329,9 @@ class GuardianMetaReasoner:
         threshold = self.config.min_grounding
         deficit = max(0.0, threshold - grounding)
 
-        if grounding >= threshold:
+        if self.config.require_evidence_for_ratification and evidence_count == 0:
+            status = GuardianStatus.REQUIRES_HUMAN_REVIEW
+        elif grounding >= threshold:
             status = GuardianStatus.RATIFIED
         elif grounding >= self.config.human_review_floor:
             status = GuardianStatus.CONTESTED

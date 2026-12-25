@@ -12,6 +12,7 @@
  * `REQUIRES_HUMAN_REVIEW` so reviewers see them prominently.
  */
 
+import { independentGrounding, type RetrievalResult } from './evidenceRetriever';
 import type { CouncilOutput, CouncilScore } from './councilScorer';
 
 /** The framework-wide minimum grounding threshold. Configurable above
@@ -54,7 +55,9 @@ export interface GuardianVerdict {
 export interface GuardianSubject {
   id: string;
   groundingIndex: number;
+  /** Legacy scalar input represents an already filtered count. Records take precedence. */
   evidenceCount: number;
+  evidence?: RetrievalResult[];
   kind?: GuardianVerdict['subjectKind'];
 }
 
@@ -66,10 +69,10 @@ function validateConfig(config: GuardianConfig): void {
         `threshold or set strictMode: false explicitly.`,
     );
   }
-  if (config.minGrounding < 0 || config.minGrounding > 1) {
+  if (!Number.isFinite(config.minGrounding) || config.minGrounding < 0 || config.minGrounding > 1) {
     throw new Error('minGrounding must be in [0, 1]');
   }
-  if (config.humanReviewFloor < 0 || config.humanReviewFloor > 1) {
+  if (!Number.isFinite(config.humanReviewFloor) || config.humanReviewFloor < 0 || config.humanReviewFloor > 1) {
     throw new Error('humanReviewFloor must be in [0, 1]');
   }
   if (config.humanReviewFloor > config.minGrounding) {
@@ -97,8 +100,9 @@ export class GuardianMetaReasoner {
   check(subject: GuardianSubject): GuardianVerdict {
     this._checks += 1;
 
-    const grounding = clamp01(subject.groundingIndex);
-    const evidenceCount = Math.max(0, subject.evidenceCount | 0);
+    const evidence = subject.evidence && independentGrounding(subject.evidence);
+    const grounding = Math.min(clamp01(subject.groundingIndex), evidence?.grounding ?? 1);
+    const evidenceCount = evidence?.evidenceCount ?? Math.max(0, subject.evidenceCount | 0);
     const threshold = this.config.minGrounding;
     const deficit = Math.max(0, threshold - grounding);
 
@@ -165,11 +169,11 @@ export class GuardianMetaReasoner {
     const id =
       options.id ??
       `council:${output.metadata.timestamp || 'unknown'}`;
-    const evidenceCount =
-      options.evidenceCount ?? (output.dissent?.length ?? 0) + 1;
+    // A supplied count cannot convert deliberation into source material.
+    const { evidenceCount, grounding } = independentGrounding(score.retrievedEvidence);
     return this.check({
       id,
-      groundingIndex: score.dimensions.grounding,
+      groundingIndex: Math.min(grounding, score.dimensions.grounding),
       evidenceCount,
       kind: 'council',
     });
@@ -177,7 +181,7 @@ export class GuardianMetaReasoner {
 }
 
 function clamp01(v: number): number {
-  if (Number.isNaN(v)) return 0;
+  if (!Number.isFinite(v)) return 0;
   if (v < 0) return 0;
   if (v > 1) return 1;
   return v;

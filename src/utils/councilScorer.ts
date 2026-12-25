@@ -14,6 +14,7 @@ import type {
   EvidenceRetriever,
   RetrievalResult,
 } from './evidenceRetriever';
+import { independentGrounding, isIndependent } from './evidenceRetriever';
 import type { GuardianVerdict } from './guardianMetaReasoner';
 import { GuardianMetaReasoner } from './guardianMetaReasoner';
 
@@ -29,7 +30,7 @@ export interface CouncilOutput {
 }
 
 export interface ScoreDimensions {
-  /** How well the consensus integrates the provided context. */
+  /** Mean independent support weight discounted by retrieval similarity. */
   grounding: number;
   /** Logical consistency and clarity of the reasoning. */
   coherence: number;
@@ -43,8 +44,9 @@ export interface CouncilScore {
   verdict: 'ratified' | 'contested' | 'rejected';
   /** Optional Guardian audit verdict — present iff a guardian is supplied. */
   guardian?: GuardianVerdict;
-  /** Evidence retrieved while scoring — present iff a retriever is supplied. */
+  /** Source observations and excluded retrievals have distinct audit channels. */
   retrievedEvidence?: RetrievalResult[];
+  auditEvidence?: RetrievalResult[];
 }
 
 export interface CouncilScoreOptions {
@@ -79,7 +81,7 @@ export class CouncilScorer {
         )
       : undefined;
 
-    const grounding = this.calculateGrounding(output, retrieved);
+    const { grounding, evidenceCount } = independentGrounding(retrieved);
     const coherence = this.calculateCoherence(output);
     const diversity = this.calculateDiversity(output);
 
@@ -89,7 +91,7 @@ export class CouncilScorer {
     const contest = options.contestThreshold ?? DEFAULT_CONTEST_THRESHOLD;
 
     let verdict: CouncilScore['verdict'] = 'rejected';
-    if (total >= ratify) verdict = 'ratified';
+    if (evidenceCount > 0 && grounding > 0 && total >= ratify) verdict = 'ratified';
     else if (total >= contest) verdict = 'contested';
 
     const score: CouncilScore = {
@@ -98,40 +100,19 @@ export class CouncilScorer {
       verdict,
     };
 
-    if (retrieved) score.retrievedEvidence = retrieved;
+    if (retrieved) {
+      score.retrievedEvidence = retrieved.filter(r => isIndependent(r.evidence));
+      score.auditEvidence = retrieved.filter(r => !isIndependent(r.evidence));
+    }
 
     if (options.guardian) {
-      score.guardian = options.guardian.checkCouncil(output, score, {
-        evidenceCount:
-          (retrieved?.length ?? 0) + (output.dissent?.length ?? 0) + 1,
-      });
-      // Human primacy: when the Guardian flags REQUIRES_HUMAN_REVIEW we
-      // downgrade the verdict regardless of the composite total, so the
-      // verdict surface never silently ratifies a below-floor artefact.
-      if (score.guardian.status === 'requires_human_review' && verdict === 'ratified') {
+      score.guardian = options.guardian.checkCouncil(output, score);
+      if (!score.guardian.passed && verdict === 'ratified') {
         score.verdict = 'contested';
       }
     }
 
     return score;
-  }
-
-  private static calculateGrounding(
-    output: CouncilOutput,
-    retrieved?: RetrievalResult[],
-  ): number {
-    // Base heuristic: longer reasoning → more grounded.
-    const baseline = output.reasoning.length > 50 ? 0.9 : 0.5;
-
-    if (!retrieved || retrieved.length === 0) {
-      return baseline;
-    }
-
-    // Lift grounding by the average top-K similarity, capped so noisy
-    // retrievals can't push past 1.0 deterministically.
-    const avgSim =
-      retrieved.reduce((acc, r) => acc + r.similarity, 0) / retrieved.length;
-    return Math.min(1, baseline * 0.7 + avgSim * 0.3 + 0.05 * retrieved.length);
   }
 
   private static calculateCoherence(output: CouncilOutput): number {

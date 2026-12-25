@@ -10,6 +10,7 @@
  */
 
 import crypto from 'crypto';
+import { authorizeDispatch, consequentialMode, snapshot, type ActionPolicy } from './consequential';
 
 import { HolographicEtch } from '../core/holographicEtch';
 import { attachAcceleratorProvenance, CPUFallback, type Accelerator } from '../hardware';
@@ -26,12 +27,16 @@ import {
   AdapterCapabilities,
   AdapterRequest,
   AdapterResponse,
+  HumanVetoError,
   IDialecticalSynthesizer,
   IMCOPAdapter,
   ProvenanceMetadata,
 } from './types';
 
 export interface BaseAdapterDeps {
+  /** Set by the deployment. Providing a policy always enables enforcement. */
+  consequential?: boolean;
+  actionPolicy?: ActionPolicy;
   encoder: NovaNeoEncoder;
   stigmergy: StigmergyV5;
   etch: HolographicEtch;
@@ -77,7 +82,13 @@ export abstract class BaseAdapter<
   protected readonly accelerator: Accelerator;
   protected readonly cudaLayer: CUDAHardwareLayer | undefined;
 
+  private readonly actionPolicy?: ActionPolicy;
+
   constructor(deps: BaseAdapterDeps) {
+    this.actionPolicy = deps.actionPolicy;
+    if ((deps.consequential || consequentialMode()) && !this.actionPolicy) {
+      throw new Error('Consequential deployment requires an action policy');
+    }
     this.encoder = deps.encoder;
     this.stigmergy = deps.stigmergy;
     this.etch = deps.etch;
@@ -108,11 +119,21 @@ export abstract class BaseAdapter<
   }
 
   async generate(input: TRequest): Promise<AdapterResponse<TResult>> {
-    const dispatch = this.prepare(input);
-    const result = await this.callPlatform(dispatch, input);
+    if (consequentialMode() && !this.actionPolicy) {
+      throw new Error('Consequential deployment requires an action policy');
+    }
+    const request = this.actionPolicy ? snapshot(input) : input;
+    if (request.humanFeedback?.veto) throw new HumanVetoError();
+    const prepared = this.prepare(request);
+    const dispatch = this.actionPolicy ? snapshot(prepared) : prepared;
+    const actionReceipt = this.actionPolicy
+      ? await authorizeDispatch(this.actionPolicy, this.platformName(), request, dispatch)
+      : undefined;
+    const result = await this.callPlatform(dispatch, request);
     return {
       result,
       merkleRoot: dispatch.etchHash,
+      ...(actionReceipt ? { actionReceipt } : {}),
       provenance: dispatch.provenance,
     };
   }

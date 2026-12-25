@@ -99,11 +99,11 @@ class BaseDomainAdapter(ABC):
         output.append(f"=== {self.config.name.upper()} SOLUTION ===\n")
         output.append(f"{solution.content}\n")
         output.append(f"\nConfidence: {solution.confidence * 100:.1f}%")
-        output.append(f"Grounding: {solution.grounding_index:.2f}\n")
+        output.append(f"Grounding: {solution.supported_grounding:.2f}\n")
 
-        if solution.evidence_chain:
+        if solution.independent_evidence:
             output.append("\n--- Evidence ---")
-            for i, e in enumerate(solution.evidence_chain[:5], 1):
+            for i, e in enumerate(solution.independent_evidence[:5], 1):
                 output.append(f"{i}. {e.content[:100]}... (weight: {e.weight:.2f})")
 
         if solution.alternative_solutions:

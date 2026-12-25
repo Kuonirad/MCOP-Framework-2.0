@@ -1339,9 +1339,9 @@ class HolographicEtch:
         synthesis_magnitude = magnitude(synthesis_vector)
         alignment = max(0.0, cosine(context, synthesis_vector))
         magnitude_health = _clamp01(min(context_magnitude, synthesis_magnitude))
-        normalized_delta = _normalized_delta(context, synthesis_vector)
+        signal = etch_acceptance_signal(context, synthesis_vector)
         static_floor_margin = _clamp01(
-            normalized_delta - self.confidence_floor + 1.0
+            signal - self.confidence_floor + 1.0
         ) / 2.0
         recency_stability = self._compute_recency_stability()
         adaptive_weight = 1.0 - self.static_floor_weight
@@ -1361,7 +1361,7 @@ class HolographicEtch:
             static_floor_margin=static_floor_margin,
             recency_stability=recency_stability,
             score=final_score,
-            accepted=normalized_delta >= self.confidence_floor,
+            accepted=math.isfinite(signal) and signal >= self.confidence_floor,
         )
 
     def scoreConfidence(  # noqa: N802
@@ -1378,7 +1378,8 @@ class HolographicEtch:
         context_values = list(context)
         synthesis_values = list(synthesis_vector)
         normalized_delta = _normalized_delta(context_values, synthesis_values)
-        if normalized_delta < self.confidence_floor:
+        signal = etch_acceptance_signal(context_values, synthesis_values)
+        if not (math.isfinite(signal) and signal >= self.confidence_floor):
             skipped = EtchRecord(
                 hash="",
                 delta_weight=0.0,
@@ -1536,6 +1537,16 @@ class HolographicEtch:
         mean = total / count
         result_variance = max(0.0, total_squared / count - mean * mean)
         return _clamp01(1.0 - min(1.0, math.sqrt(result_variance)))
+
+
+def etch_acceptance_signal(a: Sequence[float], b: Sequence[float]) -> float:
+    """Calibrate unit embeddings without changing receipt mean products."""
+    norm_a, norm_b = magnitude(a), magnitude(b)
+    if len(a) != len(b) or not all(math.isfinite(n) and n > 0 for n in (norm_a, norm_b)):
+        return -math.inf
+    if abs(norm_a - 1) <= 1e-6 and abs(norm_b - 1) <= 1e-6:
+        return max(-1.0, min(1.0, dot(a, b) / (norm_a * norm_b)))
+    return _normalized_delta(a, b)
 
 
 def _normalized_delta(

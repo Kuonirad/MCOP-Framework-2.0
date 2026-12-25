@@ -843,7 +843,7 @@ export class GrokMCOPAdapter extends BaseAdapter<
         try {
           const context = recon.reconstruct(t.contextTensorHint, t.summary);
           const recorded = this.stigmergy.recordTrace(context, context, {
-            source: 'grok-organelle',
+            source: 'grok-organelle', origin: 'synthetic',
             remoteModel: result.model,
             remoteTraceId: t.id,
             resonanceFromModel: t.resonance,
@@ -858,9 +858,10 @@ export class GrokMCOPAdapter extends BaseAdapter<
 
     if (mergeEtches) {
       try {
-        const etchRecord = this.etch.applyEtch([], [], `Organelle etch from ${result.model}`);
+        const insight = this.encoder.encode(artifacts.synthesizedInsight);
+        const etchRecord = this.etch.applyEtch(insight, insight, `Organelle etch from ${result.model}`);
         (etchRecord as unknown as { metadata?: Record<string, unknown> }).metadata = {
-          source: 'grok-organelle',
+          source: 'grok-organelle', origin: 'synthetic',
           delta: artifacts.proposedEtchDelta,
           modelInternalMerkleRoot: artifacts.modelInternalMerkleRoot,
           resonanceScores: artifacts.resonanceScores,
@@ -868,14 +869,14 @@ export class GrokMCOPAdapter extends BaseAdapter<
         newEtchHash = etchRecord.hash;
 
         // Direct ledger forwarding for organelle (in addition to any etch-level wiring)
-        if (options.ledgerClient && options.ledgerTenantId) {
+        if (etchRecord.hash && options.ledgerClient && options.ledgerTenantId) {
           const etchRequest = {
             tenantId: options.ledgerTenantId,
-            context: [],
-            score: artifacts.proposedEtchDelta,
+            context: insight,
+            score: etchRecord.deltaWeight,
             note: `Grok organelle etch: ${artifacts.synthesizedInsight.slice(0, 120)}`,
             metadata: {
-              source: 'grok-organelle',
+              source: 'grok-organelle', origin: 'synthetic',
               model: result.model,
               protocolVersion: artifacts.organelleProtocolVersion,
               modelInternalMerkleRoot: artifacts.modelInternalMerkleRoot,

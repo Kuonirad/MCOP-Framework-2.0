@@ -231,6 +231,8 @@ class HiddenConstraintMode(BaseReasoningMode):
 
         for e in evidence:
             hypothesis.add_evidence(e)
+            if not e.is_independent:
+                continue
 
             # Evidence that explicitly vindicates the non-obvious angle
             # (tagged by downstream tooling) is worth more than generic
@@ -259,7 +261,7 @@ class HiddenConstraintMode(BaseReasoningMode):
         context: MCOPContext,
     ) -> float:
         base = hypothesis.confidence
-        grounding = hypothesis.grounding_index * 0.25
+        grounding = hypothesis.supported_grounding * 0.25
 
         # Novelty bonus: reward hypotheses that sit outside the crowd of
         # existing seeds, measured by crude content overlap.  This keeps

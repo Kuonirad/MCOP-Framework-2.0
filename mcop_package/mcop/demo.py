@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from mcop import (
     solve, MCOPEngine, MCOPConfig, Problem,
-    Evidence, MCOPContext, ReasoningMode
+    Evidence, InMemoryEvidenceRetriever, MCOPContext, ReasoningMode
 )
 from mcop.general import GeneralDomainAdapter
 from mcop.helpers import format_confidence, format_grounding, calculate_solution_quality
@@ -85,45 +85,41 @@ def demo_3_evidence_integration():
     print_section("DEMO 3: Evidence Integration")
 
     problem = Problem(description="Is intermittent fasting effective?")
-    context = MCOPContext(problem=problem)
-
-    # Add evidence
+    # These fixtures simulate a supplied reference corpus in this demo only.
+    print("Illustrative source fixtures. No external studies were retrieved.")
     evidence_items = [
         Evidence(
             content="Randomized trial shows 16:8 fasting improves insulin sensitivity",
-            source="Journal of Clinical Endocrinology",
+            origin="independent", source="Journal of Clinical Endocrinology",
             evidence_type="randomized_controlled_trial",
             weight=1.0
         ),
         Evidence(
             content="Meta-analysis of 40 studies shows modest weight loss",
-            source="Obesity Reviews",
+            origin="independent", source="Obesity Reviews",
             evidence_type="systematic_review",
             weight=0.95
         ),
         Evidence(
             content="Long-term compliance rates are low (40% at 1 year)",
-            source="Nutritional Research",
+            origin="independent", source="Nutritional Research",
             evidence_type="cohort_study",
             weight=0.7
         )
     ]
 
-    for e in evidence_items:
-        context.evidence_pool.append(e)
-
     print("Problem: Is intermittent fasting effective?")
     print(f"External Evidence Provided: {len(evidence_items)} items\n")
 
-    engine = MCOPEngine()
-    solution = engine.solve(problem, initial_context=context)
+    engine = MCOPEngine(evidence_retriever=InMemoryEvidenceRetriever(evidence_items))
+    solution = engine.solve(problem)
 
     print(f"Solution: {solution.content}\n")
     print(f"Confidence: {format_confidence(solution.confidence)}")
     print(f"Grounding: {format_grounding(solution.grounding_index)}")
 
     print("\nEvidence Chain:")
-    for i, e in enumerate(solution.evidence_chain[:5], 1):
+    for i, e in enumerate(solution.independent_evidence[:5], 1):
         print(f"  {i}. {e.content[:60]}... (weight: {e.weight:.2f})")
 
 

@@ -84,16 +84,16 @@ class GeneralDomainAdapter(BaseDomainAdapter):
             solution.content,
             "",
             f"Confidence: {solution.confidence * 100:.1f}%",
-            f"Grounding Index: {solution.grounding_index:.2f}",
+            f"Grounding Index: {solution.supported_grounding:.2f}",
             ""
         ]
 
-        if solution.evidence_chain:
+        if solution.independent_evidence:
             lines.extend([
                 "SUPPORTING EVIDENCE:",
                 "-" * 60
             ])
-            for i, evidence in enumerate(solution.evidence_chain[:5], 1):
+            for i, evidence in enumerate(solution.independent_evidence[:5], 1):
                 lines.append(f"  {i}. {evidence.content} (weight: {evidence.weight:.2f})")
             lines.append("")
 

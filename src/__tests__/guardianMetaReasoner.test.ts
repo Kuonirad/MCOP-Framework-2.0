@@ -86,3 +86,17 @@ describe('GuardianMetaReasoner — verdicts', () => {
     expect(g.checksPerformed).toBe(2);
   });
 });
+
+it('uses actual independent records over supplied aggregate fields', () => {
+  const guardian = new GuardianMetaReasoner();
+  const verdict = guardian.check({
+    id: 'mixed', groundingIndex: 1, evidenceCount: 12,
+    evidence: [{
+      similarity: 1, retrieverName: 'model',
+      evidence: { origin: 'synthetic', source: 'model', content: 'reasoning', weight: 1 },
+    }],
+  });
+  expect(verdict.groundingIndex).toBe(0);
+  expect(verdict.evidenceCount).toBe(0);
+  expect(verdict.requiresHumanReview).toBe(true);
+});
