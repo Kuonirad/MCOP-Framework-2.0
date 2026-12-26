@@ -158,13 +158,14 @@ export function mannWhitneyU(
  * Resamples both arms with replacement `resamples` times using the seeded PRNG,
  * recomputes the estimator each time, and returns the empirical percentile
  * interval at `ciLevel`. Determinism: identical (seed, resamples, inputs) ⇒
- * identical interval.
+ * identical interval. In paired mode a single sampled index addresses both
+ * scores of each task. Never filter two paired samples independently.
  */
 export function bootstrapCI(
   treatment: readonly number[],
   control: readonly number[],
   estimator: (t: readonly number[], c: readonly number[]) => number,
-  options: { resamples?: number; ciLevel?: number; seed?: number } = {},
+  options: { resamples?: number; ciLevel?: number; seed?: number; paired?: boolean } = {},
 ): { point: number; lower: number; upper: number; ciLevel: number; resamples: number } {
   const resamples = Math.max(1, Math.floor(options.resamples ?? 2000));
   const ciLevel = clamp(options.ciLevel ?? 0.95, 0.5, 0.999);
@@ -172,6 +173,9 @@ export function bootstrapCI(
 
   const x = treatment.filter(isFiniteNumber);
   const y = control.filter(isFiniteNumber);
+  if (options.paired && (x.length !== y.length || x.length !== treatment.length || y.length !== control.length)) {
+    throw new Error('Paired bootstrap requires matched finite scores');
+  }
   const point = estimator(x, y);
   if (x.length === 0 || y.length === 0) {
     return { point, lower: point, upper: point, ciLevel, resamples };
@@ -188,7 +192,12 @@ export function bootstrapCI(
 
   const estimates = new Array<number>(resamples);
   for (let b = 0; b < resamples; b += 1) {
-    estimates[b] = estimator(sampleFrom(x), sampleFrom(y));
+    if (options.paired) {
+      const indices = x.map(() => Math.floor(rng() * x.length));
+      estimates[b] = estimator(indices.map(i => x[i]), indices.map(i => y[i]));
+    } else {
+      estimates[b] = estimator(sampleFrom(x), sampleFrom(y));
+    }
   }
   estimates.sort((a, b) => a - b);
 

@@ -28,17 +28,23 @@ export function validateProtocol(protocol: PreRegistrationProtocol): string[] {
   const errors: string[] = [];
   if (!protocol.hypothesis?.trim()) errors.push('hypothesis must be a non-empty string.');
   if (!protocol.heldOutCommitment?.trim()) errors.push('heldOutCommitment must be set before sealing.');
-  if (!(protocol.rubric.max > protocol.rubric.min)) {
+  if (!Number.isFinite(protocol.rubric.min) || !Number.isFinite(protocol.rubric.max)
+    || !(protocol.rubric.max > protocol.rubric.min)) {
     errors.push('rubric.max must be greater than rubric.min.');
   }
-  if (protocol.reliability.floor < -1 || protocol.reliability.floor > 1) {
+  if (!['interval', 'nominal'].includes(protocol.reliability.metric)) errors.push('Unknown reliability metric.');
+  if (!Number.isFinite(protocol.reliability.floor) || protocol.reliability.floor < -1 || protocol.reliability.floor > 1) {
     errors.push('reliability.floor must be in [-1, 1].');
   }
   const rule = protocol.decisionRule;
-  if (rule.minCliffsDelta < 0 || rule.minCliffsDelta > 1) {
+  if (rule.sampling !== undefined && rule.sampling !== 'paired-tasks') errors.push('Unknown bootstrap design.');
+  if (!['treatment-greater', 'control-greater', 'two-sided'].includes(rule.direction)) {
+    errors.push('Unknown decision direction.');
+  }
+  if (!Number.isFinite(rule.minCliffsDelta) || rule.minCliffsDelta < 0 || rule.minCliffsDelta > 1) {
     errors.push('decisionRule.minCliffsDelta must be in [0, 1].');
   }
-  if (rule.ciLevel <= 0.5 || rule.ciLevel >= 1) {
+  if (!Number.isFinite(rule.ciLevel) || rule.ciLevel <= 0.5 || rule.ciLevel >= 1) {
     errors.push('decisionRule.ciLevel must be in (0.5, 1).');
   }
   if (!Number.isInteger(rule.bootstrapResamples) || rule.bootstrapResamples < 1) {

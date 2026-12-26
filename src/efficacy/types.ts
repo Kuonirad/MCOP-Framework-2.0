@@ -46,6 +46,8 @@ export interface BlindedItem {
 
 export interface Rater {
   id: string;
+  /** Only explicitly independent judges enter scoring. The host authenticates their identity. */
+  origin?: 'independent' | 'synthetic';
   /** Returns a score on the pre-registered rubric scale, or `null` to abstain. */
   rate(item: BlindedItem): Promise<number | null> | number | null;
 }
@@ -70,6 +72,8 @@ export interface PreRegistrationProtocol {
     ciLevel: number;
     /** Number of bootstrap resamples. */
     bootstrapResamples: number;
+    /** Omitted for legacy independent resampling. Required for governed trials. */
+    sampling?: 'paired-tasks';
     /** PRNG seed fixing the bootstrap so the CI is replayable. */
     seed: number;
   };
@@ -119,7 +123,7 @@ export interface EfficacyReport {
     cliffsDelta: number;
     magnitude: 'negligible' | 'small' | 'medium' | 'large';
     hodgesLehmannShift: number;
-    bootstrap: { point: number; lower: number; upper: number; ciLevel: number; resamples: number };
+    bootstrap: { point: number; lower: number; upper: number; ciLevel: number; resamples: number; sampling?: 'paired-tasks' };
     mannWhitney: { u: number; z: number; pValue: number };
     treatmentMedian: number;
     controlMedian: number;

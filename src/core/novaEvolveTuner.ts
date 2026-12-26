@@ -1,3 +1,7 @@
+import type { EvolutionAssessment, EvolutionGate } from '../efficacy/evolutionGate';
+import { consequentialMode } from './actionGuard';
+import { snapshot } from './snapshot';
+import { normalizeInPlace } from './vectorMath';
 import { HolographicEtch } from './holographicEtch';
 import { StigmergyV5 } from './stigmergyV5';
 import { ContextTensor, EtchRecord, PheromoneTrace } from './types';
@@ -69,7 +73,9 @@ export interface NovaEvolveMetaDecision {
   oldConfig: NovaEvolveConfig;
   newConfig: NovaEvolveConfig;
   proposal: NovaEvolveMetaProposal;
+  /** Synthetic diagnostic only when a promotion gate is installed. */
   projectedGain: number;
+  assessment?: EvolutionAssessment;
   metaMerkleRoot: string;
   rationale: string;
   depth: number;
@@ -107,6 +113,9 @@ export interface ProteomeKnobSurface {
 }
 
 export interface NovaEvolveTunerDeps {
+  /** Host-only. Either this flag or MCOP_CONSEQUENTIAL requires a promotion gate. */
+  consequential?: boolean;
+  promotion?: EvolutionGate;
   stigmergy: StigmergyV5;
   etch: HolographicEtch;
   accelerator?: Accelerator;
@@ -244,6 +253,9 @@ export function createOpenAICompatibleProposalClient(
  */
 export class NovaEvolveTuner {
   private config: NovaEvolveConfig;
+  private inFlight = false;
+  private readonly promotion?: EvolutionGate;
+  private readonly guarded: boolean;
   private taskCount = 0;
   private metaDepth = 0;
   private metaRoot: string | undefined;
@@ -263,6 +275,9 @@ export class NovaEvolveTuner {
     initialConfig: Partial<NovaEvolveConfig> = {},
     options: NovaEvolveTunerOptions = {},
   ) {
+    this.deps = { ...deps };
+    this.promotion = deps.promotion;
+    this.guarded = consequentialMode() || !!deps.consequential || !!this.promotion;
     this.config = normalizeConfig({ ...DEFAULT_NOVA_EVOLVE_CONFIG, ...initialConfig });
     this.metaTuneInterval = Math.max(1, Math.floor(options.metaTuneInterval ?? 5));
     this.projectedGainThreshold = clamp01(options.projectedGainThreshold ?? 0.04);
@@ -273,41 +288,72 @@ export class NovaEvolveTuner {
     this.proposalGenerator = options.proposalGenerator;
     this.now = options.now ?? (() => new Date());
     this.accelerator = deps.accelerator ?? new CPUFallback();
-    // v2.4: push the initial genome to any wired proteome so the
-    // substrate starts in the canonical edge-of-chaos regime instead
-    // of its construction-time defaults.
-    this.applyKnobsToProteome();
+    this.assertBaseline();
+    if (!this.guarded) this.applyKnobsToProteome();
+  }
+
+  private assertBaseline(): void {
+    if (!consequentialMode() && !this.guarded) return;
+    if (!this.promotion) throw new Error('Consequential tuning requires an EvolutionGate');
+    const p = this.deps.proteome;
+    if (p && (p.homeostasis !== this.config.homeostasis ||
+        p.mutationTemperature !== this.config.mutationTemperature)) {
+      throw new Error('Proteome no longer matches the evolution baseline');
+    }
   }
 
   async maybeMetaTune(recentResults: NovaEvolveTaskResult[] = []): Promise<NovaEvolveMetaDecision | null> {
+    if (this.inFlight) return null;
+    this.assertBaseline();
     this.taskCount += 1;
     if (this.taskCount % this.metaTuneInterval !== 0) return null;
+    this.inFlight = true;
+    try {
+      return await this.tune(recentResults);
+    } finally {
+      this.inFlight = false;
+    }
+  }
 
+  private async tune(recentResults: NovaEvolveTaskResult[]): Promise<NovaEvolveMetaDecision> {
     const recentTraces = this.deps.stigmergy.getRecent(12);
     const recentEtches = this.deps.etch.recent(8);
-    const context: NovaEvolveMetaTuneContext = {
+    const context: NovaEvolveMetaTuneContext = snapshot({
       currentConfig: this.getCurrentConfig(),
       recentResults: recentResults.slice(-8),
       recentTraces,
       recentEtches,
       currentMetaDepth: this.metaDepth,
-    };
-
+    });
+    const assess = this.promotion && this.metaDepth < this.maxMetaDepth
+      ? await this.promotion.prepare(context, this.metaRoot ?? null)
+      : undefined;
     const rawProposal = this.metaDepth >= this.maxMetaDepth
       ? {
         knob: 'noveltyPressure' as const,
         delta: 0,
         rationale: 'Max meta-depth reached; preserving current NOVA-EVOLVE genome.',
       }
-      : await this.generateProposal(context);
-    const proposal = this.sanitizeProposal(rawProposal);
+      : await this.generateProposal(snapshot(context));
+    const proposal = this.sanitizeProposal(snapshot(rawProposal));
     const candidate = this.metaDepth >= this.maxMetaDepth
       ? this.getCurrentConfig()
       : this.applyProposal(this.config, proposal);
     const projectedGain = this.metaDepth >= this.maxMetaDepth
       ? 0
       : await this.dryRunProjection(candidate, context);
-    const accepted = this.metaDepth < this.maxMetaDepth && projectedGain >= this.projectedGainThreshold;
+    const changed = canonicalDigest(this.config) !== canonicalDigest(candidate);
+    this.assertBaseline();
+    // A synthetic forecast neither grants nor vetoes a consequential promotion.
+    // Etch measures continuity of the actual genome, independently of trial efficacy.
+    if (assess && changed && !this.deps.etch.scoreConfidence(
+      unitGenome(this.config), unitGenome(candidate),
+    ).accepted) throw new Error('Evolution candidate below Etch floor');
+    const assessment = assess && changed ? await assess(candidate, proposal) : undefined;
+    this.assertBaseline();
+    const accepted = changed && this.metaDepth < this.maxMetaDepth && (this.guarded
+      ? assessment?.verdict === 'supported' && !!assessment.actionReceipt
+      : projectedGain >= this.projectedGainThreshold);
     const depth = accepted ? this.metaDepth + 1 : this.metaDepth;
 
     const decision = this.commitDecision({
@@ -316,22 +362,25 @@ export class NovaEvolveTuner {
       newConfig: accepted ? candidate : this.getCurrentConfig(),
       proposal,
       projectedGain,
+      ...(assessment ? { assessment } : {}),
       rationale: proposal.rationale,
       depth,
     });
 
     if (accepted) {
+      this.assertBaseline();
+      // Only the changed knob is writable on the protected path.
+      if (this.guarded && this.deps.proteome &&
+          (proposal.knob === 'homeostasis' || proposal.knob === 'mutationTemperature')) {
+        this.deps.proteome[proposal.knob] = candidate[proposal.knob];
+      }
       this.config = candidate;
       this.metaDepth = depth;
-      // v2.4: mirror the homeostasis + mutationTemperature knobs onto
-      // a wired proteome (or any ProteomeKnobSurface). This is the
-      // single integration point that makes the tuner's edge-of-chaos
-      // genome immediately drive the substrate, instead of waiting
-      // for callers to read getCurrentConfig() and re-apply.
-      this.applyKnobsToProteome();
+      if (!this.guarded) this.applyKnobsToProteome();
     }
-
-    return decision;
+    this.metaRoot = decision.metaMerkleRoot;
+    this.decisions.push(decision);
+    return snapshot(decision);
   }
 
   private applyKnobsToProteome(): void {
@@ -356,11 +405,13 @@ export class NovaEvolveTuner {
   getMetaDecisions(limit = this.decisions.length): NovaEvolveMetaDecision[] {
     const safeLimit = Math.max(0, Math.floor(limit));
     if (safeLimit === 0) return [];
-    return this.decisions.slice(-safeLimit).reverse();
+    return snapshot(this.decisions.slice(-safeLimit).reverse());
   }
 
   private async generateProposal(context: NovaEvolveMetaTuneContext): Promise<NovaEvolveMetaProposal | string> {
-    if (this.proposalGenerator) return this.proposalGenerator(context);
+    // A callback must not receive the tuner (and hence operator dependencies) as its receiver.
+    const generate = this.proposalGenerator;
+    if (generate) return generate(context);
 
     const averages = summarizeResults(context.recentResults);
     if (averages.entropy > 0.75 || averages.novelty < 0.35) {
@@ -401,7 +452,9 @@ export class NovaEvolveTuner {
       return { knob, value: parsed.value as ExplorationSchedule, rationale };
     }
 
-    const delta = clamp(Number(parsed.delta ?? 0), -this.maxDelta, this.maxDelta);
+    const requested = Number(parsed.delta ?? 0);
+    if (!Number.isFinite(requested)) throw new Error('Proposal delta must be finite');
+    const delta = clamp(requested, -this.maxDelta, this.maxDelta);
     return { knob, delta, rationale };
   }
 
@@ -430,14 +483,14 @@ export class NovaEvolveTuner {
     if (this.accelerator.mode === 'cpu') return localProjection();
 
     const accelerated = await this.accelerator.accelerate<{ projectedGain?: number }>('meta-dry-run', {
-      currentConfig: this.config,
-      candidate,
-      context,
+      currentConfig: this.getCurrentConfig(),
+      candidate: snapshot(candidate),
+      context: snapshot(context),
       baseline,
       candidateScore,
       dryRunHorizon: this.dryRunHorizon,
     });
-    return typeof accelerated.projectedGain === 'number'
+    return typeof accelerated.projectedGain === 'number' && Number.isFinite(accelerated.projectedGain)
       ? Math.max(0, accelerated.projectedGain)
       : localProjection();
   }
@@ -452,24 +505,29 @@ export class NovaEvolveTuner {
     });
     const contextVector = genomeVector(input.oldConfig);
     const synthesisVector = genomeVector(input.newConfig);
+    const decisionConfidence = clamp01(input.projectedGain / Math.max(this.projectedGainThreshold, 0.001));
+    const diagnostic = [decisionConfidence, decisionConfidence, decisionConfidence];
+    const etch = this.guarded
+      ? input.accepted
+        ? this.deps.etch.applyEtch(unitGenome(input.oldConfig), unitGenome(input.newConfig), 'nova-evolve-reviewed')
+        : undefined
+      : this.deps.etch.applyEtch(diagnostic, [...diagnostic],
+        input.accepted ? 'nova-evolve-meta-tune-accepted' : 'nova-evolve-meta-tune-rejected');
+    if (this.guarded && input.accepted && !etch?.hash) throw new Error('Evolution Etch not committed');
     const trace = this.deps.stigmergy.recordTrace(contextVector, synthesisVector, {
       type: 'NOVA_EVOLVE_META_TUNE',
       accepted: input.accepted,
       projectedGain: input.projectedGain,
       metaMerkleRoot,
-      proposal: input.proposal,
+      ...(this.guarded
+        ? { proposalDigest: canonicalDigest(input.proposal), origin: 'synthetic', resultRoot: input.assessment?.resultRoot }
+        : { proposal: snapshot(input.proposal) }),
       depth: input.depth,
       device: this.accelerator.device,
       acceleratorMode: this.accelerator.mode,
     });
-    const decisionConfidence = clamp01(input.projectedGain / Math.max(this.projectedGainThreshold, 0.001));
-    const etch = this.deps.etch.applyEtch(
-      [decisionConfidence, decisionConfidence, decisionConfidence],
-      [decisionConfidence, decisionConfidence, decisionConfidence],
-      input.accepted ? 'nova-evolve-meta-tune-accepted' : 'nova-evolve-meta-tune-rejected',
-    );
     const acceleratorSeal = attachAcceleratorProvenance(
-      { metaMerkleRoot, projectedGain: input.projectedGain, traceHash: trace.hash, etchHash: etch.hash },
+      { metaMerkleRoot, projectedGain: input.projectedGain, traceHash: trace.hash, etchHash: etch?.hash },
       {
         op: 'meta-dry-run',
         mode: this.accelerator.mode,
@@ -479,18 +537,15 @@ export class NovaEvolveTuner {
         fallbackReason: this.accelerator.mode === 'cpu' ? 'local projection path' : undefined,
       },
     );
-    this.metaRoot = metaMerkleRoot;
-    const decision: NovaEvolveMetaDecision = {
+    return {
       ...input,
       metaMerkleRoot,
       timestamp,
       device: this.accelerator.device,
       accelerator: acceleratorSeal._provenance,
       traceHash: trace.hash,
-      etchHash: etch.hash,
+      etchHash: etch?.hash,
     };
-    this.decisions.push(decision);
-    return decision;
   }
 }
 
@@ -558,6 +613,12 @@ function inferNoveltyAccuracyCorrelation(traces: PheromoneTrace[], etches: EtchR
   const traceMean = traces.length === 0 ? 0.71 : average(traces.map((trace) => Math.max(0, trace.weight)));
   const etchMean = etches.length === 0 ? 0.71 : average(etches.map((etch) => Math.max(0, etch.deltaWeight)));
   return clamp(traceMean * 0.55 + etchMean * 0.45, 0.35, 0.95);
+}
+
+function unitGenome(config: NovaEvolveConfig): ContextTensor {
+  const vector = genomeVector(config);
+  normalizeInPlace(vector);
+  return vector;
 }
 
 function genomeVector(config: NovaEvolveConfig): ContextTensor {

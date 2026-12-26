@@ -4,6 +4,8 @@
 
 Set `MCOP_CONSEQUENTIAL=1` on the server and configure an operator-owned action policy before enabling platform credentials. Follow the [Guardian and independent retention guide](docs/adapters/CONSEQUENTIAL_ACTIONS.md) for provider wiring, evidence migration and failure tests.
 
+Hosts using the TypeScript NOVA-EVOLVE tuner must also configure the [governed evolution gate](docs/EFFICACY_PROGRAM.md#governed-nova-evolve-tuning). The same flag blocks construction without a gate. Pre-register a fresh study and align the active Proteome with its baseline before enabling tuning.
+
 ## GitHub Container Registry (GHCR)
 
 Images are automatically built and pushed to `ghcr.io/kuonirad/mcop-framework-2.0` on:

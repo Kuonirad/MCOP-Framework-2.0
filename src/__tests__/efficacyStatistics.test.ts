@@ -94,6 +94,15 @@ describe('efficacy statistics', () => {
   });
 
   describe('bootstrapCI', () => {
+    it('keeps both scores for each task together in paired trials', () => {
+      const est = (t: readonly number[], c: readonly number[]) => mean(t) - mean(c);
+      const ci = bootstrapCI([6, 2, 4, 7], [5, 1, 3, 6], est, { seed: 42, paired: true });
+      expect(ci.lower).toBeCloseTo(1);
+      expect(ci.upper).toBeCloseTo(1);
+      expect(() => bootstrapCI([1], [1, 2], est, { paired: true })).toThrow(/matched/);
+      expect(() => bootstrapCI([1, NaN], [NaN, 2], est, { paired: true })).toThrow(/matched/);
+    });
+
     it('is deterministic for a fixed seed and resample count', () => {
       const est = (t: readonly number[], c: readonly number[]) => mean(t) - mean(c);
       const a = bootstrapCI([5, 6, 7, 8], [1, 2, 3, 4], est, { seed: 7, resamples: 500 });

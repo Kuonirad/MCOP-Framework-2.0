@@ -12,3 +12,4 @@ export * from './interRaterReliability';
 export * from './isolationBarrier';
 export * from './preRegistration';
 export * from './efficacyProgram';
+export * from './evolutionGate';

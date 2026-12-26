@@ -3,32 +3,25 @@
 /**
  * @fileoverview The pre-registered, multi-rater, held-out efficacy program.
  *
- * This is the framework's answer to its own hardest open question: it is richly
- * able to prove that a reasoning trace is *attested* — Merkle-rooted, replayable,
- * mutation-tested — but it had no way to show the cognitive machinery produces
- * *better reasoning*. The {@link NovaEvolveTuner} optimises a self-referential
- * fit score; left to itself it can only ever make its own metric go up.
- *
- * The program closes that gap with a method the tuner cannot game:
+ * A projected fit is a synthetic diagnostic. Assess outcomes on separate tasks
+ * with a protocol and rater panel controlled by the evaluator.
  *
  *   1. A {@link SealedPreRegistration} freezes the hypothesis, rubric,
  *      reliability floor, and decision rule before any output is rated.
  *   2. A {@link HeldOutVault} keeps the evaluation tasks behind a capability
- *      gate the optimiser is never given, and a leakage scan proves none of
- *      those tasks reached the optimiser's context.
+ *      gate the optimiser is never given, and a leakage scan checks the supplied
+ *      context for held-out identifiers.
  *   3. Several independent, blinded raters score treatment vs control outputs;
  *      Krippendorff's alpha gates whether they agreed enough to adjudicate.
  *   4. A distribution-free effect size with a seeded bootstrap CI decides the
  *      pre-registered hypothesis.
  *
- * The headline verdict is rater-derived, not score-function-derived. The tuner
- * can move its own number all it likes; it cannot move this one without
- * actually convincing independent judges on data it never saw.
- *
- * Deterministic given its inputs (the only wall-clock value is `generatedAt`,
- * which never feeds a statistic), so a sealed program replays byte-for-byte.
+ * The host authenticates raters, isolates systems between runs and keeps
+ * evaluation data out of training. Replaying identical scores, settings and
+ * clock values reproduces the report.
  */
 
+import { snapshot } from '../core/snapshot';
 import { canonicalDigest } from '../core/canonicalEncoding';
 import {
   detectLeakage,
@@ -42,12 +35,11 @@ import {
 import {
   bootstrapCI,
   cliffsDelta,
-  clamp,
   hodgesLehmannShift,
   mannWhitneyU,
   median,
 } from './statistics';
-import { verifyPreRegistration } from './preRegistration';
+import { validateProtocol, verifyPreRegistration } from './preRegistration';
 import type {
   Arm,
   BlindedItem,
@@ -83,7 +75,12 @@ export async function runEfficacyProgram(
   inputs: EfficacyInputs,
   options: RunEfficacyOptions = {},
 ): Promise<EfficacyReport> {
-  const { sealed, vault, capability, systems, raters } = inputs;
+  const { vault, capability } = inputs;
+  const sealed = snapshot(inputs.sealed);
+  const systems = inputs.systems.map(s => ({ id: s.id, arm: s.arm, run: s.run.bind(s) }));
+  const raters = inputs.raters
+    .filter(r => r.origin === 'independent')
+    .map(r => ({ id: r.id, rate: r.rate.bind(r) }));
   const now = options.now ?? (() => new Date());
   const generatedAt = now().toISOString();
 
@@ -93,14 +90,26 @@ export async function runEfficacyProgram(
     throw new Error('runEfficacyProgram requires at least one treatment and one control system.');
   }
   if (raters.length < 2) {
-    throw new Error('runEfficacyProgram requires at least two raters (multi-rater by design).');
+    throw new Error('runEfficacyProgram requires at least two raters with independent origin.');
+  }
+
+  for (const group of [systems, raters]) {
+    const ids = group.map(entry => entry.id.trim().toLowerCase());
+    if (ids.includes('') || new Set(ids).size !== ids.length) {
+      throw new Error('Systems and raters each require distinct non-empty IDs.');
+    }
+  }
+  if (treatmentSystems.length + controlSystems.length !== systems.length) {
+    throw new Error('Invalid evaluation arm.');
   }
 
   // ---- Protocol integrity gates (precede everything else) -----------------
   const preRegValid = verifyPreRegistration(sealed);
   const commitmentMatches = sealed.protocol.heldOutCommitment === vault.commitment;
-  const preRegisteredBeforeResults = sealed.sealedAt < generatedAt;
+  const preRegisteredBeforeResults = Date.parse(sealed.sealedAt) < Date.parse(generatedAt);
 
+  const errors = validateProtocol(sealed.protocol);
+  if (errors.length) throw new Error(errors.join(' '));
   const protocolViolations: string[] = [];
   if (!preRegValid) protocolViolations.push('pre-registration hash does not verify');
   if (!commitmentMatches) {
@@ -130,31 +139,35 @@ export async function runEfficacyProgram(
     ratings: Array<number | null>;
   }
 
+  const nonce = canonicalDigest({ salt: vault.revealSalt(capability), seal: sealed.preRegistrationHash });
   const blinded: BlindedItem[] = [];
   const units: ScoredUnit[] = [];
 
   for (const system of systems) {
     for (const task of tasks) {
-      const output: EfficacyOutput = await system.run(task);
+      const output: EfficacyOutput = await system.run(snapshot(task));
+      if (output.taskId !== task.id) throw new Error('Evaluation output task ID mismatch.');
       const handle = canonicalDigest({
         kind: 'mcop-blinded-item',
         i: blinded.length,
-        // The handle is deliberately opaque: it does NOT encode arm or system,
-        // so a rater (or a rater's logging) cannot recover the assignment.
-        nonce: sealed.preRegistrationHash,
+        nonce,
       });
-      blinded.push({ handle, task, output });
+      blinded.push({ handle, task, output: { taskId: task.id, content: snapshot(output.content) } });
       units.push({ taskId: task.id, arm: system.arm, systemId: system.id, ratings: [] });
     }
   }
 
   // Each rater scores every blinded item; abstentions (null) are preserved.
-  for (let u = 0; u < blinded.length; u += 1) {
-    for (const rater of raters) {
-      const raw = await rater.rate(blinded[u]);
-      const score = raw === null || raw === undefined || !Number.isFinite(raw)
+  // A private, reproducible order per judge avoids revealing arm blocks by position.
+  for (const rater of raters) {
+    const order = blinded.map(({ handle }, u) => ({
+      u, key: canonicalDigest({ nonce, handle, rater: rater.id }),
+    })).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    for (const { u } of order) {
+      const raw = await rater.rate(snapshot(blinded[u]));
+      const score = raw === null || !Number.isFinite(raw) || raw < rubricMin || raw > rubricMax
         ? null
-        : clamp(raw, rubricMin, rubricMax);
+        : raw;
       units[u].ratings.push(score);
     }
   }
@@ -167,16 +180,20 @@ export async function runEfficacyProgram(
 
   const treatmentAlpha = krippendorffAlpha(toMatrix('treatment'), metric).alpha;
   const controlAlpha = krippendorffAlpha(toMatrix('control'), metric).alpha;
-  const pooledAlpha = krippendorffAlpha(toMatrix(), metric).alpha;
-  const meetsFloor = pooledAlpha >= floor;
+  const { alpha: pooledAlpha, usableUnits } = krippendorffAlpha(toMatrix(), metric);
+  const complete = usableUnits === units.length && units.length > 0;
+  const meetsFloor = complete && Number.isFinite(pooledAlpha) && pooledAlpha >= floor;
 
   // ---- Per-item aggregation → treatment vs control samples ----------------
+  // A missing unit makes the verdict inconclusive. Keep even the descriptive
+  // samples aligned by task so incomplete arms cannot shift the pairing.
+  const incomplete = new Set(units.filter(row => row.ratings.filter(r => r !== null).length < 2)
+    .map(row => row.taskId));
   const aggregateByTask = (arm: Arm): number[] => {
     const byTask = new Map<string, number[]>();
     for (const row of units) {
-      if (row.arm !== arm) continue;
+      if (row.arm !== arm || incomplete.has(row.taskId)) continue;
       const present = row.ratings.filter((r): r is number => r !== null && Number.isFinite(r));
-      if (present.length === 0) continue;
       const taskScores = byTask.get(row.taskId) ?? [];
       taskScores.push(median(present)); // median across raters for this output
       byTask.set(row.taskId, taskScores);
@@ -201,7 +218,7 @@ export async function runEfficacyProgram(
     treatmentScores,
     controlScores,
     (t, c) => cliffsDelta(t, c).delta,
-    { resamples: rule.bootstrapResamples, ciLevel: rule.ciLevel, seed: rule.seed },
+    { resamples: rule.bootstrapResamples, ciLevel: rule.ciLevel, seed: rule.seed, paired: rule.sampling === 'paired-tasks' },
   );
 
   // ---- Verdict (precedence: integrity → leakage → reliability → effect) ---
@@ -228,6 +245,9 @@ export async function runEfficacyProgram(
   } else if (leakage.checked && leakage.violations.length > 0) {
     verdict = 'invalidated';
     rationale = `Held-out leakage detected: ${leakage.violations.join('; ')}.`;
+  } else if (!complete) {
+    verdict = 'inconclusive';
+    rationale = 'Every output on both arms requires at least two valid ratings.';
   } else if (!meetsFloor) {
     verdict = 'inconclusive';
     rationale =
@@ -272,6 +292,7 @@ export async function runEfficacyProgram(
         upper: round3(boot.upper),
         ciLevel: boot.ciLevel,
         resamples: boot.resamples,
+        ...(rule.sampling ? { sampling: rule.sampling } : {}),
       },
       mannWhitney: { u: round3(mw.u), z: round3(mw.z), pValue: round3(mw.pValue) },
       treatmentMedian: round3(median(treatmentScores)),

@@ -57,6 +57,7 @@ function makeSystem(id: string, arm: 'treatment' | 'control', quality: (i: numbe
 function makeRater(id: string, tilt: number): Rater {
   return {
     id,
+    origin: 'independent', // simulated independent judge
     rate(item) {
       const q = (item.output.content as { quality: number }).quality;
       return q + tilt;
@@ -141,6 +142,29 @@ describe('runEfficacyProgram', () => {
     return { vault, cap, sealed, raters };
   }
 
+  it('excludes explicitly synthetic judges before calculating agreement or effect', async () => {
+    const { vault, cap, sealed, raters } = setup();
+    const unverified: Rater = { id: 'unknown', rate: jest.fn(() => 7) };
+    const synthetic: Rater = { id: 'generated', origin: 'synthetic', rate: jest.fn(() => 1) };
+    const systems = [makeSystem('t', 'treatment', () => 6), makeSystem('c', 'control', () => 2)];
+    const inputs = { sealed, vault, capability: cap, systems };
+    const report = await runEfficacyProgram({ ...inputs, raters: [...raters, synthetic, unverified] });
+    expect(report.effect.n.raters).toBe(3);
+    await expect(runEfficacyProgram({ ...inputs, raters: [raters[0], synthetic] })).rejects.toThrow(/two raters/);
+    expect(unverified.rate).not.toHaveBeenCalled();
+    expect(synthetic.rate).not.toHaveBeenCalled();
+  });
+
+  it('requires unique judge identities and refuses unscannable context', async () => {
+    const { vault, cap, sealed, raters } = setup();
+    const systems = [makeSystem('t', 'treatment', () => 6), makeSystem('c', 'control', () => 2)];
+    const inputs = { sealed, vault, capability: cap, systems };
+    await expect(runEfficacyProgram({ ...inputs, raters: [raters[0], raters[0]] })).rejects.toThrow(/distinct/);
+    const circular: unknown[] = [];
+    circular.push(circular);
+    expect(() => detectLeakage(circular, vault, cap)).toThrow();
+  });
+
   it('returns "supported" when treatment beats control and raters agree', async () => {
     const { vault, cap, sealed, raters } = setup();
     const systems = [
@@ -176,12 +200,11 @@ describe('runEfficacyProgram', () => {
 
   it('returns "inconclusive" when raters do not agree enough to adjudicate', async () => {
     const { vault, cap, sealed } = setup();
-    // Raters score with large, opposing tilts that swamp any arm signal and
-    // get clamped to the rubric bounds, destroying interval agreement.
+    // Opposing scores swamp the signal and destroy interval agreement.
     const noisyRaters: Rater[] = [
-      { id: 'hi', rate: () => 7 },
-      { id: 'lo', rate: () => 1 },
-      { id: 'mid', rate: () => 4 },
+      { id: 'hi', origin: 'independent', rate: () => 7 },
+      { id: 'lo', origin: 'independent', rate: () => 1 },
+      { id: 'mid', origin: 'independent', rate: () => 4 },
     ];
     const systems = [
       makeSystem('tuned', 'treatment', () => 6),

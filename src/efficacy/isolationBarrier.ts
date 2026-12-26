@@ -1,32 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Kevin John Kull (Kuonirad) and KullAILABS MCOP Framework contributors
 /**
- * @fileoverview The isolation barrier — the mechanism that makes the efficacy
- * program something the {@link NovaEvolveTuner} *cannot optimise against*.
- *
- * A held-out test is only held out if the optimiser cannot see it, cannot train
- * on it, and cannot have leaked it into the trace memory it *does* see. This
- * module enforces all three structurally:
- *
- *   1. **Capability-gated access.** Held-out tasks live in a {@link HeldOutVault}
- *      and are revealed only to a holder of the matching {@link EvaluatorCapability}.
- *      There is no API that hands the tuner a capability; the type system and a
- *      runtime token check keep the two worlds apart.
- *
- *   2. **Commitment, not contents.** The vault publishes a salted digest of its
- *      task ids — enough to pin the set in a sealed pre-registration, not enough
- *      to reconstruct it. The salt never leaves the vault.
- *
- *   3. **Leakage detection.** {@link detectLeakage} scans the exact trace/etch
- *      stream the tuner consumed for any held-out task id (salted the same way),
- *      catching the case where a task slipped into the optimiser's context.
- *
- * Together these turn "we promise we didn't train on the test set" into a
- * checkable, falsifiable property — the same standard the rest of MCOP applies
- * to its own attestations.
+ * @fileoverview Capability-gated access to a detached held-out task set.
+ * The host must isolate the evaluator. Access to a vault instance also grants
+ * the ability to mint a capability. Scans cover raw and salted identifiers
+ * in supplied JSON, and cannot rule out paraphrases or prior exposure.
  */
 
 import { canonicalDigest } from '../core/canonicalEncoding';
+import { snapshot } from '../core/snapshot';
 import type { EfficacyTask } from './types';
 
 /** Thrown when held-out material is accessed without a valid capability. */
@@ -72,10 +54,11 @@ export class HeldOutVault {
   constructor(tasks: ReadonlyArray<EfficacyTask>, salt: string, vaultId = 'held-out') {
     if (tasks.length === 0) throw new Error('HeldOutVault requires at least one task.');
     const ids = tasks.map((t) => t.id);
+    if (ids.some(id => !id?.trim())) throw new Error('Held-out ids must be non-empty.');
     if (new Set(ids).size !== ids.length) {
       throw new Error('HeldOutVault task ids must be unique.');
     }
-    this.tasks = Object.freeze([...tasks]);
+    this.tasks = snapshot(tasks);
     this.salt = salt;
     this.vaultId = vaultId;
     this.capabilityToken = Symbol(`mcop-evaluator-capability:${vaultId}`);
@@ -100,7 +83,7 @@ export class HeldOutVault {
         `Held-out tasks for vault "${this.vaultId}" accessed without a valid evaluator capability.`,
       );
     }
-    return this.tasks;
+    return snapshot(this.tasks);
   }
 
   /** The salted per-task digests, for leakage scanning. */
@@ -140,11 +123,11 @@ export function detectLeakage(
 ): LeakageScanResult {
   const tasks = vault.reveal(capability);
   const salt = vault.revealSalt(capability);
-  const haystack = safeStringify(observedContext);
+  const haystack = JSON.stringify(snapshot(observedContext));
   const violations: string[] = [];
 
   for (const task of tasks) {
-    if (task.id.length > 0 && haystack.includes(task.id)) {
+    if (task.id.length > 0 && haystack.includes(JSON.stringify(task.id).slice(1, -1))) {
       violations.push(`held-out task id "${task.id}" found in tuner-observed context`);
     }
     const digest = saltedTaskDigest(task.id, salt);
@@ -154,18 +137,4 @@ export function detectLeakage(
   }
 
   return { checked: true, violations };
-}
-
-function safeStringify(value: unknown): string {
-  try {
-    return JSON.stringify(value) ?? '';
-  } catch {
-    // Circular or non-serialisable context: fall back to a shallow scan of keys
-    // and string values so we still catch obvious leaks.
-    try {
-      return String(value);
-    } catch {
-      return '';
-    }
-  }
 }
