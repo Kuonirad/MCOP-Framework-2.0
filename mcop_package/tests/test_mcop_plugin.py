@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from itertools import product
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,7 +17,8 @@ STEPS = [
     {"id": "1", "context": "Build passed", "decision": "Stage it"},
     {"id": "2", "context": "Smoke tests failed", "decision": "Pause the rollout"},
 ]
-EXPECTED = "6bf9a211c71b7bb9646b0af2c0c6f18680c6fa959dda8bb1ec416a0718e50272"
+EXPECTED = "26facddb5b4ebd225b7e4d3f199d1975f0f575c745d68e748179295bc3a9983d"
+SKIP_STEP = dict(STEPS[0], decision="Pause the rollout")
 
 
 class PluginTest(unittest.TestCase):
@@ -89,10 +91,125 @@ class PluginTest(unittest.TestCase):
         data = {"steps": STEPS, "receipt": receipt}
         result = self.invoke(TRACE, "verify", "--root", EXPECTED, data=data)
         self.assertTrue(result["matches"])
+        self.assertEqual(result["skipped_steps"], [])
         self.assertTrue(result["external_root_matches"])
         result = self.invoke(TRACE, "verify", "--root", "0" * 64, data=data, code=1)
         self.assertFalse(result["matches"])
         self.assertIsNone(result["first_difference"])
+
+    def test_skip_has_a_verifiable_outcome_and_no_etch_digest(self):
+        steps = [SKIP_STEP]
+        receipt = self.invoke(TRACE, "record", data={"steps": steps})
+        self.assertEqual(receipt["format"], "mcop-trace-v2")
+        self.assertEqual(receipt["root"],
+                         "43a49dd044350a03b6b240aa92dc88d7db560ef3d30313084215348cb70a799b")
+        self.assertEqual(receipt["entries"], [{
+            "trace": receipt["root"], "status": "SKIPPED_ETCh", "etch": None,
+            "confidence": 0.574285057550892, "normalized_delta": -0.003574712245539606,
+            "confidence_floor": 0.0, "reason": "skipped-low-confidence",
+        }])
+        data = {"steps": steps, "receipt": receipt}
+        result = self.invoke(TRACE, "verify", "--root", receipt["root"], data=data)
+        self.assertTrue(result["matches"])
+        self.assertEqual(result["skipped_steps"], [1])
+        self.assertTrue(result["external_root_matches"])
+        result = self.invoke(TRACE, "verify", "--root", "0" * 64, data=data, code=1)
+        self.assertFalse(result["external_root_matches"])
+        self.assertNotIn("skipped_steps", result)
+
+    def test_exactly_at_the_floor_commits(self):
+        code = """
+import json
+from trace import etch_outcome, HolographicEtch
+etcher = HolographicEtch(confidence_floor=0.0)
+outcome = etch_outcome(etcher, [1.0, 0.0], [0.0, 1.0])
+print(json.dumps(outcome))
+"""
+        raw = subprocess.check_output(
+            [sys.executable, "-ESB", "-c", code],
+            cwd=self.plugin / Path(TRACE).parent, timeout=15,
+        )
+        row = json.loads(raw)
+        self.assertEqual(row["normalized_delta"], 0.0)
+        self.assertEqual(row["status"], "ETCHED")
+        self.assertEqual(len(row["etch"]), 64)
+
+    def test_skip_cannot_be_forged_or_silently_repaired(self):
+        steps = [STEPS[0], dict(SKIP_STEP, id="2"), dict(STEPS[1], id="3")]
+        receipt = self.invoke(TRACE, "record", data={"steps": steps})
+        committed, skipped, last = receipt["entries"]
+        self.assertEqual([r["status"] for r in receipt["entries"]],
+                         ["ETCHED", "SKIPPED_ETCh", "ETCHED"])
+        self.assertEqual(len(committed["etch"]), 64)
+        self.assertIsNone(committed["reason"])
+        for edit in [{"confidence": 0.8}, {"normalized_delta": -0.01},
+                     {"trace": "1" * 64}, {k: v for k, v in committed.items() if k != "trace"}]:
+            with self.subTest(edit=edit):
+                changed = dict(receipt, entries=[committed, {**skipped, **edit}, last])
+                result = self.invoke(TRACE, "verify", "--root", receipt["root"],
+                                     data={"steps": steps, "receipt": changed}, code=1)
+                self.assertEqual(result["first_difference"], 2)
+                self.assertTrue(result["external_root_matches"])
+        for edit in [{"status": "ETCHED"}, {"status": "SKIPPED_ETCH"}, {"etch": ""},
+                     {"etch": committed["etch"]}, {"reason": None}, {"reason": "manual"},
+                     {"confidence": True}, {"confidence": float("nan")}, {"confidence": 2},
+                     {"normalized_delta": float("-inf")}, {"normalized_delta": 0.0},
+                     {"confidence_floor": False}, {"confidence_floor": 0.5}, {"extra": 1}]:
+            with self.subTest(edit=edit):
+                changed = dict(receipt, entries=[committed, {**skipped, **edit}, last])
+                self.invoke(TRACE, "verify", data={"steps": steps, "receipt": changed}, code=2)
+        for key in skipped:
+            incomplete = skipped.copy()
+            del incomplete[key]
+            changed = dict(receipt, entries=[committed, incomplete, last])
+            self.invoke(TRACE, "verify", data={"steps": steps, "receipt": changed}, code=2)
+        for edit in [{"etch": None}, {"etch": ""}, {"reason": "skipped-low-confidence"},
+                     {"status": "SKIPPED_ETCh"}, {"normalized_delta": -0.01}]:
+            changed = dict(receipt, entries=[{**committed, **edit}, skipped, last])
+            self.invoke(TRACE, "verify", data={"steps": steps, "receipt": changed}, code=2)
+
+    def test_replay_original_v1_fixture_without_reinterpreting_empty_digests(self):
+        root = "6bf9a211c71b7bb9646b0af2c0c6f18680c6fa959dda8bb1ec416a0718e50272"
+        receipt = {"format": "mcop-trace-v1", "protocol": "2.4.0", "root": root,
+                   "entries": [
+                       {"trace": "c4f90f489d86bf62118b170c9999c218db8132924efab33d337eb0ad81184776",
+                        "etch": "6272e3fe73c9b42fd7c7c63e89173caa7792428914dc9dbdd5eaabfb6dd0974c"},
+                       {"trace": root,
+                        "etch": "f43cb3051425ba8bc288d345fa4544ef3bb55a7d15b5bdcfc403deae31be2ce0"},
+                   ]}
+        result = self.invoke(TRACE, "verify", "--root", root,
+                             data={"steps": STEPS, "receipt": receipt})
+        self.assertTrue(result["matches"])
+        result = self.invoke(TRACE, "verify", data={"steps": [SKIP_STEP], "receipt": receipt}, code=1)
+        self.assertEqual(result["first_difference"], 1)
+        old = "4c977df7b9895338b5178069c8edb904151c505f1d86a5d2c357a68dff5f7186"
+        broken = dict(receipt, entries=[{"trace": old, "etch": ""}], root=old)
+        self.invoke(TRACE, "verify", data={"steps": [SKIP_STEP], "receipt": broken}, code=2)
+        for invalid in [dict(receipt, format="mcop-trace-v2"),
+                        dict(self.record(), format="mcop-trace-v1")]:
+            self.invoke(TRACE, "verify", data={"steps": STEPS, "receipt": invalid}, code=2)
+
+    def test_replay_all_64_cases_in_one_chain(self):
+        contexts = ["Build passed", "Smoke tests failed", "Missing chapter", "Conflicting evidence",
+                    "Update requested", "No source supplied", "Release candidate", "Manual review"]
+        decisions = ["Stage it", "Pause the rollout", "Check the file", "Hold for review",
+                     "Ask for evidence", "Reject the change", "Verify the receipt", "Retry later"]
+        steps = [{"id": str(i), "context": c, "decision": d}
+                 for i, (c, d) in enumerate(product(contexts, decisions), 1)]
+        receipt = self.invoke(TRACE, "record", data={"steps": steps})
+        statuses = [r["status"] for r in receipt["entries"]]
+        self.assertEqual(statuses.count("ETCHED"), 31)
+        self.assertEqual(statuses.count("SKIPPED_ETCh"), 33)
+        result = self.invoke(TRACE, "verify", "--root", receipt["root"],
+                             data={"steps": steps, "receipt": receipt})
+        self.assertTrue(result["matches"])
+        self.assertEqual(result["skipped_steps"],
+                         [i for i, status in enumerate(statuses, 1) if status == "SKIPPED_ETCh"])
+        changed = [steps[0], dict(steps[1], decision="Stage it"), *steps[2:]]
+        result = self.invoke(TRACE, "verify", "--root", receipt["root"],
+                             data={"steps": changed, "receipt": receipt}, code=1)
+        self.assertEqual(result["first_difference"], 2)
+        self.assertFalse(result["external_root_matches"])
 
     def test_modified_reordered_missing_or_added_step(self):
         receipt = self.record()

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mcop-reference",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Replay MCOP reference cases, compare trace hashes, verify Merkle proofs and audit the evidence for decisions.",
   "author": { "name": "KullAILABS", "url": "https://github.com/Kuonirad" },
   "homepage": "https://mcop-reference.vercel.app",
@@ -48,7 +48,7 @@
           ]
         }
       },
-      "publication": { "release_notes": "Initial release with public reference replay, trace comparison, proof verification, and local trace and evidence audits." }
+      "publication": { "release_notes": "Local trace receipts now record committed and skipped Etches with their confidence, decision threshold and reason. Replay supports valid v1 receipts and checks every v2 outcome." }
     }
   }
 }

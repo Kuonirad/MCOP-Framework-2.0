@@ -49,7 +49,7 @@ node services/mcop-reference/prepare.mjs
 node --test services/mcop-reference/reference-checks.mjs
 ```
 
-The connected archive is `dist/mcop-reference-1.0.0.zip`. The offline [MCOP Framework plugin](../../plugins/mcop/README.md) has its own release identity. The [connected manifest](./plugin/plugin.json) includes five positive and three negative test cases. The walkthrough URL is entered separately on OpenAI Platform. Verify that its examples still match the release before submitting updates. Do not commit the deployment verification file.
+The connected archive is `dist/mcop-reference-2.0.0.zip`. The offline [MCOP Framework plugin](../../plugins/mcop/README.md) has its own release identity. The [connected manifest](./plugin/plugin.json) includes five positive and three negative test cases. The walkthrough URL is entered separately on OpenAI Platform. Verify that its examples still match the release before submitting updates. Do not commit the deployment verification file.
 
 ## Install the connected version locally in Codex
 
@@ -57,7 +57,7 @@ Use an empty export directory and a CLI with plugin support. Run from the reposi
 
 ```sh
 python3 -B scripts/mcop_plugin/hosted_build.py --marketplace
-codex plugin marketplace add ./dist/mcop-reference-1.0.0-marketplace
+codex plugin marketplace add ./dist/mcop-reference-2.0.0-marketplace
 codex plugin add mcop-reference@kullailabs-reference
 codex plugin list --marketplace kullailabs-reference --json
 ```

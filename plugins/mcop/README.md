@@ -18,16 +18,29 @@ Start a new session. Select MCOP Framework and try either prompt.
 
 > Audit the claim “The build is ready”. The test log supports it with weight 0.8. The deployment log contradicts it. Explain why the decision needs review.
 
-For the first example, use the IDs "1" and "2" and the exact capitalization above. The initial root is `6bf9a211c71b7bb9646b0af2c0c6f18680c6fa959dda8bb1ec416a0718e50272`. Replay should report a difference at step 2. In the second example, the support weight clears Guardian's 0.70 threshold. The conflicting log still holds the claim for review.
+For the first example, use the IDs "1" and "2" and the exact capitalization above. The v2 root is `26facddb5b4ebd225b7e4d3f199d1975f0f575c745d68e748179295bc3a9983d`. Replay should report a difference at step 2. In the second example, the support weight clears Guardian's 0.70 threshold. The conflicting log still holds the claim for review.
 
 ## What the checks establish
 
 | Workflow | Input | Output | Limit |
 | --- | --- | --- | --- |
-| [Trace replay](skills/trace-replay/SKILL.md) | Ordered IDs, contexts, decisions and an optional prior receipt | Trace and etch hashes, final root or first difference | A separately retained root helps detect replacement of both log and receipt. No identity or time attestation. |
+| [Trace replay](skills/trace-replay/SKILL.md) | Ordered IDs, contexts, decisions and an optional prior receipt | Trace hashes, Etch outcomes, final root or first difference | A separately retained root helps detect replacement of both log and receipt. No identity or time attestation. |
 | [Evidence audit](skills/evidence-audit/SKILL.md) | Claims, source labels, stances and explicit support weights | Grounding index, Guardian verdict and review flags | Scores depend on supplied weights. No automatic fact checking or source retrieval. |
 
-The `mcop-trace-v1` format uses the MCOP protocol 2.4.0 hash backend with 32 normalized dimensions. Each step encodes its context and decision independently. Holographic Etch runs with a zero confidence floor so that every decision receives an etch hash. Stigmergy v5 binds the ID, vectors, weight, format, protocol and etch hash to its previous trace. The receipt omits raw text and time. Keep the source log and a trusted copy of the root for future checks.
+## Trace receipts
+
+The plugin writes `mcop-trace-v2` receipts using the unchanged MCOP protocol 2.4.0 kernel. Each step encodes context and decision independently in 32 normalized dimensions. The kernel compares their mean component product (`normalized_delta`) with `confidence_floor` (0.0). The separate `confidence` value is the adaptive score from 0 to 1 immediately before the write. A positive adaptive score can accompany a negative delta.
+
+| Condition | `status` | `etch` | `reason` |
+| --- | --- | --- | --- |
+| Delta at or above the floor | `ETCHED` | 64 lowercase hexadecimal characters | `null` |
+| Delta below the floor | `SKIPPED_ETCh` | `null` | `skipped-low-confidence` |
+
+For example, the context “Build passed” and decision “Pause the rollout” produce a delta of approximately −0.003575 and an adaptive score of approximately 0.574285. Replay confirms that MCOP skipped this write. The decision still contributes a trace to the chain. Keep the full precision of all receipt fields.
+
+Stigmergy v5 binds the ID, vectors, weight, format, protocol, complete outcome and previous trace into each trace digest. The receipt omits raw text and time. Verification recomputes the ordered outcomes and checks every row and the final root. Keep the source log and a trusted copy of the root separately.
+
+**Migration.** Existing valid `mcop-trace-v1` receipts verify with their original roots. An old empty digest lacks an explicit skip record and remains invalid. Preserve the original as evidence. Recording the original steps again creates a distinct v2 receipt with a new root. Never substitute it for the historical receipt.
 
 Read the [privacy notice](PRIVACY.md) before sharing sensitive logs. Use [GitHub issues](https://github.com/Kuonirad/MCOP-Framework-2.0/issues) for support with synthetic examples.
 
