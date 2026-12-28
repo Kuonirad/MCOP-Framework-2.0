@@ -27,4 +27,4 @@ jobs:
       # dispatch). v7 also makes `token:` an input that defaults to
       # `github.token`, so the legacy `env.GITHUB_TOKEN` is no longer
       # needed.
-      - uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7.10.0
+      - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
