@@ -38,6 +38,7 @@
  * report replayable and the Jest proof stable.
  */
 
+import { etchEvidence, type EtchEvidence } from './etchEvidence';
 import { NovaNeoEncoder } from '../core/novaNeoEncoder';
 import { HolographicEtch } from '../core/holographicEtch';
 import {
@@ -60,7 +61,7 @@ export interface VerificationCheckInput {
 }
 
 /** Per-check signal produced by routing a check through the MCOP kernels. */
-export interface AuditedCheckSignal {
+export interface AuditedCheckSignal extends EtchEvidence {
   label: string;
   command?: string;
   passed: boolean;
@@ -69,8 +70,6 @@ export interface AuditedCheckSignal {
   domain: PositiveGrowthDomain;
   /** True when the Holographic Etch accepted the check (delta ≥ floor). */
   etchAccepted: boolean;
-  /** Canonical SHA-256 of the accepted etch, or `null` when skipped. */
-  etchHash: string | null;
   /** EudaimonicEtch flourishing score ∈ [0, 1]. */
   flourishingScore: number;
   /** EudaimonicEtch propagation hint. */
@@ -202,7 +201,8 @@ export async function auditPositiveImpact(
     const synthesis = direction.map((x) => x * gain);
 
     const record = etch.applyEtch(direction, synthesis, check.label);
-    const etchAccepted = record.hash !== '';
+    const decision = etchEvidence(record);
+    const etchAccepted = decision.etchHash !== null;
     const eudaimonic = etchAccepted
       ? {
           flourishingScore: record.flourishingScore ?? 0,
@@ -223,7 +223,7 @@ export async function auditPositiveImpact(
         command: check.command ?? null,
         passed: check.passed,
         durationMs: check.durationMs,
-        etchHash: etchAccepted ? record.hash : null,
+        ...decision,
         propagationHint: eudaimonic.propagationHint,
         flourishingScore: eudaimonic.flourishingScore,
       },
@@ -236,7 +236,7 @@ export async function auditPositiveImpact(
       durationMs: check.durationMs,
       domain,
       etchAccepted,
-      etchHash: etchAccepted ? record.hash : null,
+      ...decision,
       flourishingScore: eudaimonic.flourishingScore,
       propagationHint: eudaimonic.propagationHint,
       growthEventHash: growthEvent.hash,

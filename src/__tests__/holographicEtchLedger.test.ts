@@ -91,5 +91,6 @@ describe('HolographicEtch ledger integration', () => {
     const record = etch.applyEtch([0, 1], [1, 0], 'orthogonal');
     expect(record.note).toBe('skipped-low-confidence');
     expect(record.deltaWeight).toBe(0);
+    expect(ledger.callCount).toBe(0);
   });
 });

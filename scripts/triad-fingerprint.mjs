@@ -68,6 +68,10 @@ function flagshipTriadFingerprint() {
   });
   const etch = ledger.applyEtch(TRIAD_CONTEXT, TRIAD_SYNTHESIS, TRIAD_NOTE);
 
+  const rejectionLedger = new HolographicEtch({ confidenceFloor: 0.65 });
+  rejectionLedger.applyEtch(TRIAD_CONTEXT, TRIAD_SYNTHESIS);
+  const [skipped] = rejectionLedger.recentAudit(1);
+
   const optionalMemory = new StigmergyV5({
     resonanceThreshold: 0.25,
     adaptiveThreshold: false,
@@ -126,6 +130,14 @@ function flagshipTriadFingerprint() {
       delta_weight: etch.deltaWeight,
       flourishing_score: etch.flourishingScore,
       propagation_hint: etch.propagationHint,
+    },
+    skipped_etch: {
+      hash: skipped.hash,
+      delta_weight: skipped.deltaWeight,
+      confidence_score: skipped.confidenceScore,
+      confidence_floor: skipped.confidenceFloor,
+      status: skipped.status,
+      reason: skipped.reason,
     },
     optional_fields: {
       trace_hash: optionalTrace.hash,

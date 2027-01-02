@@ -36,6 +36,21 @@ describe('verifyPositiveImpact', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('replays rejected Etch evidence and detects a changed or missing score', async () => {
+    const checks = [{ ...CANONICAL_CHECK_MATRIX[0], passed: false }];
+    const attestation = clone(await buildAttestation(checks, { proteomeSteps: 0 }));
+    const [row] = attestation.audit.checks;
+    expect(row.skippedEtch).toMatchObject({
+      status: 'SKIPPED_ETCh', reason: 'skipped-low-confidence', confidenceFloor: 0.65,
+      deltaWeight: expect.closeTo(-0.94375), confidenceScore: expect.any(Number),
+    });
+    expect((await verifyPositiveImpact(attestation)).ok).toBe(true);
+    row.skippedEtch!.confidenceScore = 0;
+    expect((await verifyPositiveImpact(attestation)).ok).toBe(false);
+    delete row.skippedEtch;
+    expect((await verifyPositiveImpact(attestation)).ok).toBe(false);
+  });
+
   it('detects a tampered metric', async () => {
     const attestation = clone(await freshAttestation());
     attestation.audit.metrics.contributorJoy = 0.123;

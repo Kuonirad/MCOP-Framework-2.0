@@ -80,6 +80,19 @@ describe('mcop_memory_mcp_server', () => {
     expect(result.etch.hash.length).toBeGreaterThan(0);
   });
 
+  it('returns the audited decision when the Etch falls below the configured floor', async () => {
+    const triad = ensureTriad({ etchConfidenceFloor: 2 });
+    const response = await handleRequest({ triad }, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'mcop.memory.record', arguments: { text: 'skipped memory' } },
+    });
+    const [row] = triad.etch.recentAudit();
+    expect(row).toMatchObject({ status: 'SKIPPED_ETCh', confidenceScore: expect.any(Number) });
+    expect(response.result).toMatchObject({ etch: row, provenance: { auditable: false } });
+  });
+
   it('mcop.memory.recall returns score=0 when no traces have been recorded', async () => {
     const state = makeState();
     const response = await handleRequest(state, {

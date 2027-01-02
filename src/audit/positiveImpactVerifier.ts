@@ -21,6 +21,7 @@
  * pure replay-and-compare: no network, no environment dependence.
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import {
   auditPositiveImpact,
   type PositiveImpactAudit,
@@ -136,6 +137,9 @@ export async function verifyPositiveImpact(
       compareScalar(mismatches, `${prefix}.domain`, claimedCheck.domain, freshCheck.domain);
       compareScalar(mismatches, `${prefix}.etchAccepted`, claimedCheck.etchAccepted, freshCheck.etchAccepted);
       compareScalar(mismatches, `${prefix}.etchHash`, claimedCheck.etchHash, freshCheck.etchHash);
+      if (!isDeepStrictEqual(claimedCheck.skippedEtch, freshCheck.skippedEtch)) {
+        mismatches.push(`${prefix}.skippedEtch: rejection evidence differs from replay`);
+      }
       compareScalar(mismatches, `${prefix}.flourishingScore`, claimedCheck.flourishingScore, freshCheck.flourishingScore);
       compareScalar(mismatches, `${prefix}.propagationHint`, claimedCheck.propagationHint, freshCheck.propagationHint);
       compareScalar(mismatches, `${prefix}.growthEventHash`, claimedCheck.growthEventHash, freshCheck.growthEventHash);

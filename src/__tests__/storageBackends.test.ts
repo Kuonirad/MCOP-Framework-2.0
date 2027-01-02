@@ -239,10 +239,16 @@ describe('FileEtchBackend', () => {
       resonanceDelta: 0.1,
       resonanceScore: 0.5,
     });
+    const first = backend.loadGrowthEvents(1)[0];
+    backend.appendGrowthEvent({ ...first, id: 'g2', hash: 'second-hash' });
     const snap = backend.createSnapshot({ source: 'mixed' });
     expect(snap.audit).toBeDefined();
-    expect(snap.growthEvents).toBeDefined();
-    expect(snap.growthEvents!.length).toBe(1);
+    expect(snap.growthEvents?.map(event => event.id)).toEqual(['g2', 'g1']);
+    const withoutGrowth = new FileEtchBackend(basePath, { audit: true });
+    expect(() => withoutGrowth.restoreFromSnapshot(snap)).toThrow(/Enable growth storage/);
+    expect(backend.loadRecentEtches(1)).toEqual(snap.etches);
+    backend.restoreFromSnapshot(snap);
+    expect(backend.loadGrowthEvents(2)).toEqual(snap.growthEvents);
   });
 
   it('restoreFromSnapshot rejects unknown versions', () => {

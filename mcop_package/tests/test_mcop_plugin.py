@@ -94,6 +94,49 @@ class PluginTest(unittest.TestCase):
         self.assertFalse(result["matches"])
         self.assertIsNone(result["first_difference"])
 
+    def test_rejected_etch_round_trips_and_replays_its_score(self):
+        steps = [STEPS[0], {"id": "x", "context": "a", "decision": "b"}, STEPS[1]]
+        receipt = self.invoke(TRACE, "record", data={"steps": steps})
+        self.assertEqual(receipt["entries"][0], self.record()["entries"][0])
+        row = receipt["entries"][1]
+        self.assertEqual(row["etch"], "")
+        skipped = row["skipped_etch"]
+        self.assertEqual(skipped["status"], "SKIPPED_ETCh")
+        self.assertEqual(skipped["reason"], "skipped-low-confidence")
+        self.assertEqual(skipped["confidence_floor"], 0.0)
+        self.assertAlmostEqual(skipped["delta_weight"], -0.0006733256456813669)
+        self.assertAlmostEqual(skipped["confidence_score"], 0.5748653348708637)
+        data = {"steps": steps, "receipt": receipt}
+        result = self.invoke(TRACE, "verify", "--root", receipt["root"], data=data)
+        self.assertTrue(result["matches"])
+        skipped["confidence_score"] = 0.5
+        mismatch = self.invoke(TRACE, "verify", data=data, code=1)
+        self.assertFalse(mismatch["matches"])
+        self.assertEqual(mismatch["first_difference"], 2)
+
+    def test_rejected_etch_requires_complete_consistent_evidence(self):
+        steps = [{"id": "x", "context": "a", "decision": "b"}]
+        receipt = self.invoke(TRACE, "record", data={"steps": steps})
+        # Rejection evidence is sealed in the trace, not just displayed beside it.
+        self.assertEqual(receipt["root"],
+                         "a192caeaa5908affc321f294d29e816525c7a233a012cb6070e81d3d4bcbec81")
+        row = receipt["entries"][0]
+        evidence = row["skipped_etch"]
+        for bad in [
+            {"trace": row["trace"], "etch": ""},
+            dict(row, etch="0" * 64),
+            dict(row, skipped_etch={}),
+            *[dict(row, skipped_etch={**evidence, **patch}) for patch in (
+                {"confidence_floor": False}, {"confidence_score": True},
+                {"confidence_score": float("nan")}, {"confidence_score": 2},
+                {"delta_weight": float("-inf")}, {"delta_weight": 0},
+                {"reason": "other"}, {"status": "committed"}, {"extra": 1},
+            )],
+        ]:
+            with self.subTest(row=bad):
+                self.invoke(TRACE, "verify", code=2,
+                            data={"steps": steps, "receipt": dict(receipt, entries=[bad])})
+
     def test_modified_reordered_missing_or_added_step(self):
         receipt = self.record()
         for steps, index in [

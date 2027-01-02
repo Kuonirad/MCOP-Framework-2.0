@@ -63,7 +63,7 @@ describe('Triad observability', () => {
     configureTriadTelemetry((span) => spans.push(span));
 
     const etch = new HolographicEtch({ confidenceFloor: 1, auditLog: true });
-    const record = etch.applyEtch([1, 0], [0, 1], 'reject');
+    const record = etch.applyEtch([1, 0], [-1, 1], 'reject');
 
     expect(record.hash).toBe('');
     expect(etch.recent()).toEqual([]);
@@ -71,5 +71,7 @@ describe('Triad observability', () => {
     expect(spans).toHaveLength(1);
     expect(spans[0].name).toBe('mcop.triad.etch.apply');
     expect(spans[0].attributes['mcop.etch.accepted']).toBe(false);
+    expect(spans[0].attributes['mcop.etch.delta_weight']).toBe(-0.5);
+    expect(spans[0].attributes['mcop.etch.score']).toBe(record.confidenceScore);
   });
 });

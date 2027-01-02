@@ -10,13 +10,14 @@ import {
   MAPPING_GROK_PRODUCTION_PROFILE,
 } from '../adapters';
 import { HolographicEtch, NovaNeoEncoder, StigmergyV5 } from '../core';
+import { createLedgerClient } from '../ledger/ledgerClient';
 import { ORGANELLE_PROTOCOL_VERSION } from '../utils/organelleMerge';
 
-function buildAdapter(overrides: { client?: GrokMCOPAdapter['client'] } = {}) {
+function buildAdapter(overrides: { client?: GrokMCOPAdapter['client']; etch?: HolographicEtch } = {}) {
   return new GrokMCOPAdapter({
     encoder: new NovaNeoEncoder({ dimensions: 32, normalize: true }),
     stigmergy: new StigmergyV5({ resonanceThreshold: 0.3 }),
-    etch: new HolographicEtch({ confidenceFloor: 0, auditLog: true }),
+    etch: overrides.etch ?? new HolographicEtch({ confidenceFloor: 0, auditLog: true }),
     client: overrides.client ?? {
       async createCompletion({ options }) {
         return {
@@ -45,6 +46,20 @@ function validArtifactsJSON(): string {
 }
 
 describe('processOrganelleResult', () => {
+  it('audits local rejection in strict mode without forwarding the proposed delta', async () => {
+    const etch = new HolographicEtch();
+    const adapter = buildAdapter({ etch });
+    const ledgerClient = createLedgerClient({ type: 'embedded' });
+    const forward = jest.spyOn(ledgerClient, 'etch');
+    const result = await adapter.processOrganelleResult({
+      model: 'grok-4.3', content: validArtifactsJSON(), finishReason: 'stop', usage: null,
+    }, { strict: true, ledgerClient, ledgerTenantId: 'audit-test' });
+    expect(result.mergedEtch).toBe(false);
+    expect(result.newEtchHash).toBeUndefined();
+    expect(etch.recentAudit()[0].status).toBe('SKIPPED_ETCh');
+    expect(forward).not.toHaveBeenCalled();
+  });
+
   it('returns zero counts when content is empty (non-strict)', async () => {
     const adapter = buildAdapter();
     const result = {

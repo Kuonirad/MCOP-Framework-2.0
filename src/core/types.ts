@@ -93,8 +93,15 @@ export interface ResonantRecentTrace extends PheromoneTrace {
 }
 
 export interface EtchRecord {
+  /** Empty for rejections. Only committed Etches have a content digest. */
   hash: string;
+  /** Signed normalized dot product, including when below the commit floor. */
   deltaWeight: number;
+  /** Rejection evidence. The adaptive score is diagnostic, not the commit gate. */
+  status?: 'SKIPPED_ETCh';
+  reason?: 'skipped-low-confidence';
+  confidenceScore?: number;
+  confidenceFloor?: number;
   note?: string;
   timestamp: string;
   flourishingScore?: number;

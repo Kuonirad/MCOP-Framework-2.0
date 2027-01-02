@@ -51,6 +51,7 @@
  * derived `runId`, which is itself a deterministic function of the Merkle root).
  */
 
+import { etchEvidence, type EtchEvidence } from './etchEvidence';
 import { NovaNeoEncoder } from '../core/novaNeoEncoder';
 import { HolographicEtch } from '../core/holographicEtch';
 import { PositiveResonanceAmplifier } from '../core/positiveResonanceAmplifier';
@@ -140,7 +141,7 @@ const SEVERITY_ORDER: Record<DriftSeverity, number> = {
 };
 
 /** Per-item signal produced by routing a work item through the MCOP kernels. */
-export interface AuditedVelocityItem {
+export interface AuditedVelocityItem extends EtchEvidence {
   label: string;
   humanBaselineHours: number;
   observedHours: number;
@@ -151,8 +152,6 @@ export interface AuditedVelocityItem {
   itemMultiplier: number;
   /** True when the Holographic Etch accepted the item (delta ≥ floor). */
   etchAccepted: boolean;
-  /** Canonical SHA-256 of the accepted etch, or `null` when skipped. */
-  etchHash: string | null;
   /** EudaimonicEtch flourishing score ∈ [0, 1]. */
   flourishingScore: number;
   /** Amplifier resonance score ∈ [0, 1] recorded for this item. */
@@ -317,7 +316,8 @@ export function auditVelocity(
     const synthesis = direction.map((x) => x * gain);
 
     const record = etch.applyEtch(direction, synthesis, item.label);
-    const etchAccepted = record.hash !== '';
+    const decision = etchEvidence(record);
+    const etchAccepted = decision.etchHash !== null;
     const eudaimonic = etchAccepted
       ? {
           flourishingScore: record.flourishingScore ?? 0,
@@ -343,7 +343,7 @@ export function auditVelocity(
         observedHours: item.landed ? Math.max(0, finite(item.observedHours)) : 0,
         itemMultiplier,
         landed: item.landed,
-        etchHash: etchAccepted ? record.hash : null,
+        ...decision,
         flourishingScore: eudaimonic.flourishingScore,
       },
     });
@@ -358,7 +358,7 @@ export function auditVelocity(
       domain,
       itemMultiplier,
       etchAccepted,
-      etchHash: etchAccepted ? record.hash : null,
+      ...decision,
       flourishingScore: eudaimonic.flourishingScore,
       resonanceScore: growthEvent.resonanceScore,
       growthEventHash: growthEvent.hash,
@@ -454,6 +454,7 @@ export function auditVelocity(
       domain: item.domain,
       itemMultiplier: item.itemMultiplier,
       etchHash: item.etchHash,
+      ...(item.skippedEtch && { skippedEtch: item.skippedEtch }),
       growthEventHash: item.growthEventHash,
     })),
   };

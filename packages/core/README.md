@@ -85,6 +85,26 @@ console.log('Etch hash:', record.hash);
 console.log('Positive impact:', etch.getPositiveImpactMetrics());
 ```
 
+## Inspecting a rejected Etch
+
+`applyEtch` compares the signed normalized dot product (`deltaWeight`) with
+`confidenceFloor`. Equality commits the Etch. The adaptive `confidenceScore`
+is diagnostic and can exceed the floor even when the delta falls below it.
+
+```ts
+const ledger = new HolographicEtch({ confidenceFloor: 0.65 });
+ledger.applyEtch([1, 0], [-1, 0]);
+const [row] = ledger.recentAudit(1);
+// row.status === 'SKIPPED_ETCh', row.deltaWeight === -0.5
+// row.reason === 'skipped-low-confidence', row.confidenceScore === 0.375
+```
+
+Rejected rows have an empty `hash` and never appear in `recent()`. With
+`auditLog: false`, the caller still receives the decision but the audit ring
+stays empty. The synthesis tracer seals rejection evidence in the Etch event.
+Replaying a chain containing a rejection from an older version can therefore
+produce a different root. Accepted Etch digests are unchanged.
+
 ## Optional debug hook
 
 The encoder is zero-dependency by default. To inspect provenance events, register a hook:

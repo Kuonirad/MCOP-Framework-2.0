@@ -859,16 +859,18 @@ export class GrokMCOPAdapter extends BaseAdapter<
     if (mergeEtches) {
       try {
         const etchRecord = this.etch.applyEtch([], [], `Organelle etch from ${result.model}`);
-        (etchRecord as unknown as { metadata?: Record<string, unknown> }).metadata = {
-          source: 'grok-organelle',
-          delta: artifacts.proposedEtchDelta,
-          modelInternalMerkleRoot: artifacts.modelInternalMerkleRoot,
-          resonanceScores: artifacts.resonanceScores,
-        };
-        newEtchHash = etchRecord.hash;
+        if (etchRecord.hash) {
+          etchRecord.metadata = {
+            source: 'grok-organelle',
+            delta: artifacts.proposedEtchDelta,
+            modelInternalMerkleRoot: artifacts.modelInternalMerkleRoot,
+            resonanceScores: artifacts.resonanceScores,
+          };
+          newEtchHash = etchRecord.hash;
+        }
 
-        // Direct ledger forwarding for organelle (in addition to any etch-level wiring)
-        if (options.ledgerClient && options.ledgerTenantId) {
+        // A remote proposal cannot authorize a ledger write after a local rejection.
+        if (newEtchHash && options.ledgerClient && options.ledgerTenantId) {
           const etchRequest = {
             tenantId: options.ledgerTenantId,
             context: [],
@@ -916,7 +918,7 @@ export class GrokMCOPAdapter extends BaseAdapter<
       'organelle.merged_traces': resultSummary.mergedTraces,
       'organelle.merged_etch': resultSummary.mergedEtch,
       'organelle.new_trace_count': resultSummary.newTraceIds.length,
-      'organelle.had_ledger_forward': !!options.ledgerForwarder || !!this.ledgerForwarder,
+      'organelle.had_ledger_forward': !!newEtchHash && !!options.ledgerClient && !!options.ledgerTenantId,
     });
 
     return resultSummary;
