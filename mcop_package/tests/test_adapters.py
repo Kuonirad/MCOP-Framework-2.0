@@ -105,8 +105,23 @@ def test_etch_ledger_skip_and_accept():
     ledger = EtchLedger(confidence_floor=0.5, max_etches=8)
     skipped = ledger.apply_etch([1, 0], [-1, 0])
     assert skipped.hash == ""
+    assert skipped.status == "SKIPPED_ETCh"
+    assert skipped.delta_weight == -0.5
+    assert skipped.confidence_score == ledger.score_confidence([1, 0], [-1, 0]).score
     accepted = ledger.apply_etch([1, 1], [1, 1])
-    assert accepted.hash and accepted.delta_weight > 0
+    # The adapter has always hashed a missing note as null.
+    assert accepted.hash == "bd98f4c53c2322e780edfe971fdf2414109bc1f23bb5965805ee0de778ed97ce"
+    assert accepted.delta_weight > 0
+    assert ledger.recent_audit() == [accepted, skipped]
+    assert ledger.recent() == [accepted]
+
+
+def test_adapter_provenance_exposes_rejected_delta_without_a_commit():
+    ledger = EtchLedger(confidence_floor=1.0, audit_log=False)
+    dispatch = BaseMCOPAdapter(etch=ledger).prepare(AdapterRequest(prompt="test"))
+    assert dispatch.provenance.etch_hash == dispatch.etch_hash == ""
+    assert dispatch.provenance.etch_delta == dispatch.etch_delta == pytest.approx(1 / 64)
+    assert ledger.audit == ledger.etches == []
 
 
 def test_higgsfield_adapter_routes_via_resonance_score():

@@ -12,7 +12,7 @@ describe('Triad branch coverage', () => {
     const record = etch.applyEtch(context, synthesis, 'low-confidence');
 
     expect(record.hash).toBe('');
-    expect(record.deltaWeight).toBe(0);
+    expect(record.deltaWeight).toBe(0.0001);
     expect(record.note).toBe('skipped-low-confidence');
     expect(etch.recent()).toHaveLength(0);
   });

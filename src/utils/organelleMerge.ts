@@ -360,8 +360,7 @@ export function mergeOrganelleEtch(
 
     const record = etch.applyEtch([], [], note);
 
-    // Attach organelle provenance metadata (EtchRecord may not declare metadata in its public type)
-    (record as unknown as { metadata?: Record<string, unknown> }).metadata = {
+    const metadata = {
       source: 'grok-organelle',
       remoteModel: options.remoteModel,
       proposedDelta: artifacts.proposedEtchDelta,
@@ -372,6 +371,9 @@ export function mergeOrganelleEtch(
     };
 
     finishTriadSpan(span, { 'organelle.etch_hash': record.hash });
+    // Keep the frozen audit decision separate from remote annotations.
+    if (!record.hash) return Object.freeze({ ...record, metadata });
+    record.metadata = metadata;
     return record;
   } catch (error) {
     failTriadSpan(span, error);

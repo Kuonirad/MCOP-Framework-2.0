@@ -56,6 +56,16 @@ Python methods use snake case. Camel-case aliases such as `recordTrace`,
 `getMerkleRoot`, and `applyEtch` are retained for direct TypeScript-to-Python
 ports.
 
+### Inspecting a rejection
+
+When `delta_weight < confidence_floor`, `apply_etch` returns an immutable
+`SKIPPED_ETCh` record with the signed delta, the floor, the adaptive
+`confidence_score` at decision time and `reason="skipped-low-confidence"`.
+The score is diagnostic. Only the delta controls acceptance. The hash stays
+empty. Read the newest rejection with `recent_audit(1)` immediately after the
+call. The committed history in `recent()` stays unchanged. Setting
+`audit_log=False` disables retention while preserving the return value.
+
 ### Cross-language parity fixture
 
 ```bash

@@ -11,9 +11,10 @@ internal rings.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeGuard
 
 from ..triad import (
     EtchRecord,
@@ -75,6 +76,36 @@ class MCOPStigmergy(StigmergyV5):
             self._traces.push(trace)
 
 
+def _finite_number(value: object) -> TypeGuard[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _validate_etch_seed(record: EtchRecord) -> None:
+    if not isinstance(record.hash, str) or not _finite_number(record.delta_weight):
+        raise ValueError("Invalid Etch seed hash or delta")
+
+    score, floor = record.confidence_score, record.confidence_floor
+    if all(value is None for value in (record.status, record.reason, score, floor)):
+        # Legacy records carry no decision fields. Empty hashes remain audit-only.
+        return
+    if (
+        record.hash
+        or record.status != "SKIPPED_ETCh"
+        or record.reason != "skipped-low-confidence"
+        or record.note != record.reason
+        or not _finite_number(score)
+        or not 0 <= score <= 1
+        or not _finite_number(floor)
+        or record.delta_weight >= floor
+    ):
+        raise ValueError("Invalid Etch seed rejection evidence")
+
+
 class MCOPHolographicEtch(HolographicEtch):
     """Compatibility wrapper that etches every integration event by default."""
 
@@ -86,7 +117,9 @@ class MCOPHolographicEtch(HolographicEtch):
     ) -> None:
         super().__init__(confidence_floor=confidence_floor, **kwargs)
         for record in etches or ():
-            self._etches.push(record)
+            _validate_etch_seed(record)
+            if record.hash:
+                self._etches.push(record)
             if self.audit_log:
                 self._audit.push(record)
 

@@ -1058,6 +1058,20 @@ class EtchRecord:
     timestamp: str
     flourishing_score: Optional[float] = None
     propagation_hint: Optional[str] = None
+    # Rejection metadata only. The signed delta controls the decision, while
+    # the separate adaptive score describes confidence at decision time.
+    status: Optional[str] = None
+    reason: Optional[str] = None
+    confidence_score: Optional[float] = None
+    confidence_floor: Optional[float] = None
+
+    @property
+    def confidenceScore(self) -> Optional[float]:  # noqa: N802
+        return self.confidence_score
+
+    @property
+    def confidenceFloor(self) -> Optional[float]:  # noqa: N802
+        return self.confidence_floor
 
     @property
     def deltaWeight(self) -> float:  # noqa: N802
@@ -1324,6 +1338,16 @@ class HolographicEtch:
         self._clock = clock or (lambda: datetime.now(tz=timezone.utc))
 
     @property
+    def confidence_floor(self) -> float:
+        return self._confidence_floor
+
+    @confidence_floor.setter
+    def confidence_floor(self, value: float) -> None:
+        if not math.isfinite(value):
+            raise ValueError("confidence_floor must be finite")
+        self._confidence_floor = value
+
+    @property
     def etches(self) -> List[EtchRecord]:
         """Oldest-first committed etches (legacy harness compatibility)."""
         return self._etches.to_list()
@@ -1335,11 +1359,20 @@ class HolographicEtch:
     def score_confidence(
         self, context: Sequence[float], synthesis_vector: Sequence[float]
     ) -> AdaptiveConfidenceBreakdown:
+        return self._score_confidence(
+            context, synthesis_vector, _normalized_delta(context, synthesis_vector)
+        )
+
+    def _score_confidence(
+        self,
+        context: Sequence[float],
+        synthesis_vector: Sequence[float],
+        normalized_delta: float,
+    ) -> AdaptiveConfidenceBreakdown:
         context_magnitude = magnitude(context)
         synthesis_magnitude = magnitude(synthesis_vector)
         alignment = max(0.0, cosine(context, synthesis_vector))
         magnitude_health = _clamp01(min(context_magnitude, synthesis_magnitude))
-        normalized_delta = _normalized_delta(context, synthesis_vector)
         static_floor_margin = _clamp01(
             normalized_delta - self.confidence_floor + 1.0
         ) / 2.0
@@ -1379,16 +1412,35 @@ class HolographicEtch:
         synthesis_values = list(synthesis_vector)
         normalized_delta = _normalized_delta(context_values, synthesis_values)
         if normalized_delta < self.confidence_floor:
-            skipped = EtchRecord(
+            confidence = self._score_confidence(
+                context_values, synthesis_values, normalized_delta
+            )
+            record = EtchRecord(
                 hash="",
-                delta_weight=0.0,
+                delta_weight=normalized_delta,
                 note="skipped-low-confidence",
+                status="SKIPPED_ETCh",
+                reason="skipped-low-confidence",
+                confidence_score=confidence.score,
+                confidence_floor=self.confidence_floor,
                 timestamp=_timestamp(self._clock),
             )
-            if self.audit_log:
-                self._audit.push(skipped)
-            return skipped
+        else:
+            record = self._accepted_record(
+                context_values, synthesis_values, normalized_delta, note
+            )
+            self._etches.push(record)
+        if self.audit_log:
+            self._audit.push(record)
+        return record
 
+    def _accepted_record(
+        self,
+        context_values: List[float],
+        synthesis_values: List[float],
+        normalized_delta: float,
+        note: Optional[str],
+    ) -> EtchRecord:
         eudaimonic = self.score_eudaimonic_etch(
             context_values, synthesis_values, normalized_delta
         )
@@ -1399,7 +1451,7 @@ class HolographicEtch:
         }
         if note is not None:
             payload["note"] = note
-        record = EtchRecord(
+        return EtchRecord(
             hash=canonical_digest(payload),
             delta_weight=normalized_delta,
             note=note,
@@ -1407,10 +1459,6 @@ class HolographicEtch:
             flourishing_score=eudaimonic.flourishing_score,
             propagation_hint=eudaimonic.propagation_hint,
         )
-        self._etches.push(record)
-        if self.audit_log:
-            self._audit.push(record)
-        return record
 
     def applyEtch(  # noqa: N802
         self,
@@ -1545,7 +1593,10 @@ def _normalized_delta(
     accumulator = 0.0
     for index in range(minimum):
         accumulator += context[index] * synthesis_vector[index]
-    return accumulator / (minimum or 1)
+    delta = accumulator / (minimum or 1)
+    if not math.isfinite(delta):
+        raise ValueError("normalized delta must be finite")
+    return delta
 
 
 def _clamp01(value: float) -> float:
@@ -1637,6 +1688,9 @@ def _cli(argv: Optional[Sequence[str]] = None) -> int:
         clock=fixed_time,
     )
     etch = etcher.apply_etch(context, synthesis, "cross-language-parity")
+    rejecting_etcher = HolographicEtch(confidence_floor=0.65, max_etches=8, clock=fixed_time)
+    rejecting_etcher.apply_etch(context, synthesis, "cross-language-parity")
+    skipped = rejecting_etcher.recent_audit(1)[0]
 
     optional_memory = StigmergyV5(
         resonance_threshold=0.25,
@@ -1705,6 +1759,14 @@ def _cli(argv: Optional[Sequence[str]] = None) -> int:
                 "delta_weight": etch.delta_weight,
                 "flourishing_score": etch.flourishing_score,
                 "propagation_hint": etch.propagation_hint,
+            },
+            "skipped_etch": {
+                "hash": skipped.hash,
+                "delta_weight": skipped.delta_weight,
+                "confidence_score": skipped.confidence_score,
+                "confidence_floor": skipped.confidence_floor,
+                "status": skipped.status,
+                "reason": skipped.reason,
             },
             "optional_fields": {
                 "trace_hash": optional_trace.hash,

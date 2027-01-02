@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased] — Automated Evidence Retrieval & Guardian v0.2
 
+### Fixed
+
+- Rejected Etches now retain their measured delta, adaptive score, floor and
+  reason in the TypeScript and Python audit trails. TypeScript also persists
+  them through the configured audit backend. Replaying a rejected synthesis
+  now seals the evidence and changes its root. Accepted digests are unchanged.
+  Older zero placeholders contain insufficient data to recover the lost scores.
+
 ### Changed
 - **Python `mcop` 4.0 now ships the flagship Deterministic Triad.** The PyPI
   distribution exports `NovaNeoEncoder`, `StigmergyV5`, and

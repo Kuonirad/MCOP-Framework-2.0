@@ -226,6 +226,15 @@ describe('mergeOrganelleTraces', () => {
 });
 
 describe('mergeOrganelleEtch', () => {
+  it('annotates a rejected proposal without mutating the audit decision', () => {
+    const etch = new HolographicEtch();
+    const record = mergeOrganelleEtch(etch, makeArtifacts(), makeOptions());
+    expect(record.status).toBe('SKIPPED_ETCh');
+    expect(record.metadata?.proposedDelta).toBe(0.12);
+    expect(etch.recentAudit()[0].metadata).toBeUndefined();
+    expect(etch.recent()).toEqual([]);
+  });
+
   it('emits an etch record with organelle metadata', () => {
     const etch = new HolographicEtch({ confidenceFloor: 0 });
     const record = mergeOrganelleEtch(etch, makeArtifacts(), makeOptions());
