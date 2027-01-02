@@ -10,15 +10,14 @@ import {
 } from './positiveResonanceAmplifier';
 import { failTriadSpan, finishTriadSpan, startTriadSpan } from './observability';
 import type { EtchStorageBackend } from './etchBackend';
+import { validEtchDecision } from './etchDecision';
 import type { LedgerClient } from '../ledger/ledgerClient';
 import { createBackgroundLedgerForwarder } from '../ledger/asyncLedgerForwarder';
 
 export interface HolographicEtchConfig {
   /**
-   * Legacy static threshold below which an etch is skipped. Retained for
-   * backward compatibility; the Adaptive Confidence Engine below blends this
-   * floor with alignment, magnitude, and recent-etch variance to produce a
-   * dynamic decision surface.
+   * Minimum normalized dot product for committing an etch. The adaptive
+   * score describes confidence independently of this threshold.
    */
   confidenceFloor?: number;
   /**
@@ -46,7 +45,7 @@ export interface HolographicEtchConfig {
 
   /**
    * Optional integration with the Hosted Provenance Ledger.
-   * When provided, every accepted etch (and audit records if auditLog is true)
+   * When provided, every accepted etch
    * will also be forwarded to the ledger under the given tenantId.
    *
    * This gives organelle merges (and normal MCOP work) a unified,
@@ -96,6 +95,7 @@ export class HolographicEtch {
 
   constructor(config: HolographicEtchConfig & { storage?: EtchStorageBackend } = {}) {
     this.confidenceFloor = config.confidenceFloor ?? 0.65; // 2026-05-03 audit → v2.2.1
+    if (!Number.isFinite(this.confidenceFloor)) throw new RangeError('confidenceFloor must be finite');
     this.curiosityBonus = config.curiosityBonus ?? 0.15;
     this.flourishingAmplifier = clamp01(config.flourishingAmplifier ?? 0.2);
     this.auditLog = config.auditLog ?? true;
@@ -124,13 +124,15 @@ export class HolographicEtch {
       const loaded = this.storage.loadRecentEtches?.(cap) ?? [];
       if (Array.isArray(loaded)) {
         for (const r of [...loaded].reverse()) {
+          if (!r.hash || !validEtchDecision(r.hash, r)) throw new Error('Invalid committed Etch');
           this.etches.push(r);
         }
       }
-      const auditLoaded = this.storage.loadAudit?.(cap) ?? [];
+      const auditLoaded = this.auditLog ? this.storage.loadAudit?.(cap) : undefined;
       if (Array.isArray(auditLoaded)) {
         for (const r of [...auditLoaded].reverse()) {
-          this.audit.push(r);
+          if (!validEtchDecision(r.hash, r)) throw new Error('Invalid Etch audit decision');
+          this.audit.push(r.hash ? r : Object.freeze(r));
         }
       }
     }
@@ -157,53 +159,57 @@ export class HolographicEtch {
       'mcop.tensor.synthesis_dimensions': synthesisVector.length,
     });
     try {
-      const ctxMag = magnitude(context);
-      const synMag = magnitude(synthesisVector);
-      const alignment = Math.max(
-        0,
-        cosineWithMagnitudes(context, synthesisVector, ctxMag, synMag),
-      );
-      const magnitudeHealth = clamp01(Math.min(ctxMag, synMag));
-
-      const minLen = Math.min(context.length, synthesisVector.length);
-      let dotAcc = 0;
-      for (let i = 0; i < minLen; i++) {
-        dotAcc += context[i] * synthesisVector[i];
-      }
-      const normalizedDelta = dotAcc / (minLen || 1);
-      const staticFloorMargin = clamp01(normalizedDelta - this.confidenceFloor + 1) / 2;
-
-      const recencyStability = this.computeRecencyStability();
-
-      const adaptiveWeight = 1 - this.staticFloorWeight;
-      const adaptive =
-        0.5 * alignment +
-        0.2 * magnitudeHealth +
-        0.3 * recencyStability;
-      const score = clamp01(
-        this.staticFloorWeight * staticFloorMargin + adaptiveWeight * adaptive,
-      );
-      const curiosity = this.curiosityBonus * 0.5; // stub → v2.2.1
-      const finalScore = clamp01(score + curiosity);
-
-      const accepted = normalizedDelta >= this.confidenceFloor;
-
+      const delta = computeNormalizedDelta(context, synthesisVector);
+      const result = this.computeConfidence(context, synthesisVector, delta);
       finishTriadSpan(span, {
-        'mcop.etch.score': finalScore,
-        'mcop.etch.accepted': accepted,
+        'mcop.etch.score': result.score,
+        'mcop.etch.accepted': result.accepted,
       });
-      return {
-        alignment,
-        magnitudeHealth,
-        staticFloorMargin,
-        recencyStability,
-        score: finalScore,
-        accepted,
-      };
+      return result;
     } catch (error) {
       failTriadSpan(span, error);
       throw error;
     }
+  }
+
+  private computeConfidence(
+    context: ContextTensor,
+    synthesisVector: number[],
+    normalizedDelta: number,
+  ): AdaptiveConfidenceBreakdown {
+    const ctxMag = magnitude(context);
+    const synMag = magnitude(synthesisVector);
+    const alignment = Math.max(
+      0,
+      cosineWithMagnitudes(context, synthesisVector, ctxMag, synMag),
+    );
+    const magnitudeHealth = clamp01(Math.min(ctxMag, synMag));
+
+    const staticFloorMargin = clamp01(normalizedDelta - this.confidenceFloor + 1) / 2;
+
+    const recencyStability = this.computeRecencyStability();
+
+    const adaptiveWeight = 1 - this.staticFloorWeight;
+    const adaptive =
+      0.5 * alignment +
+      0.2 * magnitudeHealth +
+      0.3 * recencyStability;
+    const score = clamp01(
+      this.staticFloorWeight * staticFloorMargin + adaptiveWeight * adaptive,
+    );
+    const curiosity = this.curiosityBonus * 0.5; // stub → v2.2.1
+    const finalScore = clamp01(score + curiosity);
+
+    const accepted = normalizedDelta >= this.confidenceFloor;
+
+    return {
+      alignment,
+      magnitudeHealth,
+      staticFloorMargin,
+      recencyStability,
+      score: finalScore,
+      accepted,
+    };
   }
 
   applyEtch(
@@ -217,27 +223,25 @@ export class HolographicEtch {
       'mcop.etch.has_note': note !== undefined,
     });
     try {
-      const minLen = Math.min(context.length, synthesisVector.length);
-      let deltaWeight = 0;
-      for (let i = 0; i < minLen; i++) {
-        deltaWeight += context[i] * synthesisVector[i];
-      }
-      const normalizedDelta = deltaWeight / (minLen || 1);
+      const normalizedDelta = computeNormalizedDelta(context, synthesisVector);
 
       if (normalizedDelta < this.confidenceFloor) {
-        const skipped: EtchRecord = {
+        const { score } = this.computeConfidence(context, synthesisVector, normalizedDelta);
+        const skipped: EtchRecord = Object.freeze({
           hash: '',
-          deltaWeight: 0,
+          deltaWeight: normalizedDelta,
+          status: 'SKIPPED_ETCh',
+          reason: 'skipped-low-confidence',
+          confidenceScore: score,
+          confidenceFloor: this.confidenceFloor,
           note: 'skipped-low-confidence',
           timestamp: new Date().toISOString(),
-        };
-        // Audit trail: retain skip records on the dedicated audit ring so
-        // downstream replay can distinguish "rejected" from "never seen"
-        // without polluting committed-etch consumers.
-        if (this.auditLog) this.audit.push(skipped);
+        });
+        this.recordAudit(skipped);
         finishTriadSpan(span, {
           'mcop.etch.accepted': false,
-          'mcop.etch.delta_weight': 0,
+          'mcop.etch.score': score,
+          'mcop.etch.delta_weight': normalizedDelta,
           'mcop.etch.memory_size': this.etches.size,
         });
         return skipped;
@@ -257,16 +261,14 @@ export class HolographicEtch {
       };
 
       this.etches.push(record);
-      if (this.auditLog) this.audit.push(record);
+      this.recordAudit(record);
 
       // Write-through to durable backend (persists organelle etches across sessions)
       if (this.storage) {
         try {
-          this.storage.appendEtch?.(record);
-          if (this.auditLog) this.storage.appendAudit?.(record);
-          // Growth events are handled by the amplifier itself if configured
+          this.storage.appendEtch?.(record)?.catch(reportStorageFailure);
         } catch (e) {
-          console.warn?.('[HolographicEtch] storage append failed', e);
+          reportStorageFailure(e);
         }
       }
 
@@ -393,6 +395,16 @@ export class HolographicEtch {
     };
   }
 
+  private recordAudit(record: EtchRecord): void {
+    if (!this.auditLog) return;
+    this.audit.push(record);
+    try {
+      this.storage?.appendAudit?.(record)?.catch(reportStorageFailure);
+    } catch (error) {
+      reportStorageFailure(error);
+    }
+  }
+
   private computeRecencyStability(): number {
     const recent = this.etches.recent(16);
     if (recent.length < 2) return 1;
@@ -412,13 +424,19 @@ export class HolographicEtch {
   }
 }
 
+function reportStorageFailure(error: unknown): void {
+  console.warn?.('[HolographicEtch] storage append failed', error);
+}
+
 function computeNormalizedDelta(context: ContextTensor, synthesisVector: number[]): number {
   const minLen = Math.min(context.length, synthesisVector.length);
   let deltaWeight = 0;
   for (let i = 0; i < minLen; i++) {
     deltaWeight += context[i] * synthesisVector[i];
   }
-  return deltaWeight / (minLen || 1);
+  const delta = deltaWeight / (minLen || 1);
+  if (!Number.isFinite(delta)) throw new RangeError('Etch delta must be finite');
+  return delta;
 }
 
 function clamp01(x: number): number {

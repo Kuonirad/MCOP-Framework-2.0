@@ -22,6 +22,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from mcop.canonical_encoding import canonical_digest
 from mcop.triad import (
+    EtchRecord,
+    HolographicEtch,
     content_addressed_trace_id,
     cosine,
     estimate_entropy,
@@ -113,14 +115,6 @@ class PheromoneTrace:
 class ResonanceResult:
     score: float
     trace: Optional[PheromoneTrace] = None
-
-
-@dataclass
-class EtchRecord:
-    hash: str
-    delta_weight: float
-    note: Optional[str]
-    timestamp: str
 
 
 @dataclass
@@ -244,61 +238,43 @@ class StigmergyStore:
         return self._traces[-1].hash if self._traces else None
 
 
-class EtchLedger:
-    """
-    Lightweight Python parity of :class:`HolographicEtch`.
-
-    Records rank-1 micro-etches with a static confidence floor. Skipped
-    etches return an empty hash so consumers can distinguish them from
-    accepted records (matching the TS semantics).
-    """
+class EtchLedger(HolographicEtch):
+    """Adapter defaults with the flagship's confidence and bounded audit rings."""
 
     def __init__(
         self,
         confidence_floor: float = 0.0,
         max_etches: int = 4096,
+        *,
+        audit_log: bool = True,
     ) -> None:
-        if max_etches <= 0:
-            raise ValueError("max_etches must be positive")
-        self._floor = confidence_floor
-        self._capacity = max_etches
-        self._etches: List[EtchRecord] = []
+        super().__init__(
+            confidence_floor=confidence_floor,
+            max_etches=max_etches,
+            audit_log=audit_log,
+            clock=_now_iso,
+        )
 
-    def apply_etch(
+    def _accepted_record(
         self,
-        context: Sequence[float],
-        synthesis_vector: Sequence[float],
-        note: Optional[str] = None,
+        context_values: List[float],
+        synthesis_values: List[float],
+        normalized_delta: float,
+        note: Optional[str],
     ) -> EtchRecord:
-        min_len = min(len(context), len(synthesis_vector))
-        delta = 0.0
-        for i in range(min_len):
-            delta += context[i] * synthesis_vector[i]
-        normalized = delta / (min_len or 1)
-        if normalized < self._floor:
-            return EtchRecord(
-                hash="",
-                delta_weight=0.0,
-                note="skipped-low-confidence",
-                timestamp=_now_iso(),
-            )
+        # Legacy adapter digests include an explicit null for an absent note.
         payload = {
-            "context": list(context),
-            "synthesisVector": list(synthesis_vector),
-            "normalizedDelta": normalized,
+            "context": context_values,
+            "synthesisVector": synthesis_values,
+            "normalizedDelta": normalized_delta,
             "note": note,
         }
-        record = EtchRecord(
-            # RFC 8785 canonical JSON: byte-identical with the TS etch.
+        return EtchRecord(
             hash=canonical_digest(payload),
-            delta_weight=normalized,
+            delta_weight=normalized_delta,
             note=note,
             timestamp=_now_iso(),
         )
-        self._etches.append(record)
-        if len(self._etches) > self._capacity:
-            self._etches.pop(0)
-        return record
 
 
 class DialecticalSynthesizer:

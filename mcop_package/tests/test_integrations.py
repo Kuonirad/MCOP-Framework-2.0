@@ -74,6 +74,15 @@ def test_legacy_wrappers_preserve_fixed_threshold_and_seed_construction() -> Non
     assert seeded_etch.recent_audit(1) == [record]
 
 
+def test_seeded_audit_does_not_promote_rejections_to_commits() -> None:
+    source = MCOPHolographicEtch(confidence_floor=0.5)
+    accepted = source.apply_etch([1.0], [1.0])
+    skipped = source.apply_etch([1.0], [0.25])
+    replay = MCOPHolographicEtch(etches=source.audit)
+    assert replay.etches == [accepted]
+    assert replay.audit == [accepted, skipped]
+
+
 def test_legacy_wrapper_does_not_adapt_away_from_its_fixed_threshold() -> None:
     memory = MCOPStigmergy(resonance_threshold=0.55)
     for index, context in enumerate(([1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0])):

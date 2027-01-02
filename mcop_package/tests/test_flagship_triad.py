@@ -183,10 +183,49 @@ def test_skipped_etch_is_audited_but_not_committed() -> None:
     etcher = _etch(confidence_floor=0.65)
     skipped = etcher.apply_etch([1.0, 0.0], [-1.0, 0.0])
     assert skipped.hash == ""
-    assert skipped.note == "skipped-low-confidence"
+    assert skipped.status == "SKIPPED_ETCh"
+    assert skipped.note == skipped.reason == "skipped-low-confidence"
+    assert skipped.delta_weight == skipped.deltaWeight == -0.5
+    assert skipped.confidence_floor == skipped.confidenceFloor == 0.65
+    assert skipped.confidence_score == skipped.confidenceScore == pytest.approx(0.375)
     assert etcher.recent() == []
     assert etcher.recent_audit() == [skipped]
     assert etcher.get_memory_stats().lifetime_pushes == 0
+
+
+def test_skip_preserves_decision_time_score_and_does_not_change_recency() -> None:
+    etcher = _etch(max_etches=2, confidence_floor=0.5)
+    boundary = etcher.applyEtch([1.0], [0.5])
+    accepted = etcher.applyEtch([1.0], [1.0])
+    before = etcher.scoreConfidence([1.0], [0.25])
+    assert not before.accepted
+    assert before.score > etcher.confidence_floor  # The gate uses the delta.
+    skipped = etcher.applyEtch([1.0], [0.25])
+    assert skipped.delta_weight == 0.25
+    assert skipped.confidence_score == before.score
+    assert etcher.scoreConfidence([1.0], [0.25]) == before
+    assert etcher.recentAudit() == [skipped, accepted]
+    assert etcher.recent() == [accepted, boundary]
+    assert boundary.hash
+    assert etcher.get_memory_stats().lifetime_pushes == 2
+
+
+def test_disabled_audit_still_returns_the_skipped_score() -> None:
+    etcher = HolographicEtch(audit_log=False)
+    skipped = etcher.apply_etch(CONTEXT, SYNTHESIS)
+    assert skipped.delta_weight == 0.328125
+    assert skipped.confidence_score == etcher.score_confidence(CONTEXT, SYNTHESIS).score
+    assert etcher.audit == etcher.etches == []
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_decisions_never_enter_either_ring(bad: float) -> None:
+    with pytest.raises(ValueError, match="confidence_floor"):
+        HolographicEtch(confidence_floor=bad)
+    etcher = HolographicEtch()
+    with pytest.raises(ValueError, match="normalized delta"):
+        etcher.apply_etch([bad], [1.0])
+    assert etcher.audit == etcher.etches == []
 
 
 def test_core_and_legacy_wrapper_defaults_are_intentional() -> None:
@@ -216,6 +255,14 @@ def test_cli_emits_full_cross_language_fixture(capsys: pytest.CaptureFixture[str
     assert payload["holographic_etch"]["hash"] == (
         "ece78ce9de018a7721c759e665326f1b855bdb1430c2958928186812fc0891fb"
     )
+    assert payload["skipped_etch"] == {
+        "hash": "",
+        "delta_weight": 0.328125,
+        "confidence_score": pytest.approx(0.7817338342345191),
+        "confidence_floor": 0.65,
+        "status": "SKIPPED_ETCh",
+        "reason": "skipped-low-confidence",
+    }
     assert payload["optional_fields"] == {
         "trace_hash": "5f7e4ff850d27587c591196038493add26ce05191afc644ab824ecc1c3cecbff",
         "etch_hash": "cb5684e09d1ae28916bcaa0826c0c949e0586cd2aa7f2138465a675eb3025f41",

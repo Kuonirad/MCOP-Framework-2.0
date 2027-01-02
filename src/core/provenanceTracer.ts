@@ -1,3 +1,4 @@
+import { validEtchDecision } from './etchDecision';
 import { createHash } from 'node:crypto';
 import { ContextTensor } from './types';
 import { NovaNeoEncoder } from './novaNeoEncoder';
@@ -133,6 +134,12 @@ export class SynthesisProvenanceTracer {
         etchHash: etchRecord.hash,
         deltaWeight: etchRecord.deltaWeight,
         note: etchRecord.note,
+        ...(etchRecord.status && {
+          status: etchRecord.status,
+          reason: etchRecord.reason,
+          confidenceScore: etchRecord.confidenceScore,
+          confidenceFloor: etchRecord.confidenceFloor,
+        }),
         device: this.accelerator.device,
       });
 
@@ -177,6 +184,9 @@ export class SynthesisProvenanceTracer {
       const expectedParent = i === 0 ? undefined : this.events[i - 1].hash;
       if (ev.parentHash !== expectedParent) return { ok: false, brokenAt: i };
       if (ev.seal !== PROVENANCE_EVENT_SEAL || ev.index !== i) return { ok: false, brokenAt: i };
+      if (ev.stage === 'etch' && !validEtchDecision(ev.details.etchHash, ev.details)) {
+        return { ok: false, brokenAt: i };
+      }
       const recomputed = provenanceEventHash(
         { stage: ev.stage, index: ev.index, details: ev.details },
         ev.parentHash,

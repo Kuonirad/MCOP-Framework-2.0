@@ -11,10 +11,8 @@ import { cosineWithMagnitudes, magnitude } from './vectorMath';
 
 export interface HolographicEtchConfig {
   /**
-   * Legacy static threshold below which an etch is skipped. Retained for
-   * backward compatibility; the Adaptive Confidence Engine below blends this
-   * floor with alignment, magnitude, and recent-etch variance to produce a
-   * dynamic decision surface.
+   * Minimum normalized dot product for committing an etch. The adaptive
+   * score describes confidence independently of this threshold.
    */
   confidenceFloor?: number;
   /**
@@ -69,6 +67,7 @@ export class HolographicEtch {
 
   constructor(config: HolographicEtchConfig = {}) {
     this.confidenceFloor = config.confidenceFloor ?? 0.65; // 2026-05-03 audit → v2.2.1
+    if (!Number.isFinite(this.confidenceFloor)) throw new RangeError('confidenceFloor must be finite');
     this.curiosityBonus = config.curiosityBonus ?? 0.15;
     this.flourishingAmplifier = clamp01(config.flourishingAmplifier ?? 0.2);
     this.auditLog = config.auditLog ?? true;
@@ -99,6 +98,15 @@ export class HolographicEtch {
     context: ContextTensor,
     synthesisVector: number[],
   ): AdaptiveConfidenceBreakdown {
+    const delta = computeNormalizedDelta(context, synthesisVector);
+    return this.computeConfidence(context, synthesisVector, delta);
+  }
+
+  private computeConfidence(
+    context: ContextTensor,
+    synthesisVector: number[],
+    normalizedDelta: number,
+  ): AdaptiveConfidenceBreakdown {
     const ctxMag = magnitude(context);
     const synMag = magnitude(synthesisVector);
     const alignment = Math.max(
@@ -107,12 +115,6 @@ export class HolographicEtch {
     );
     const magnitudeHealth = clamp01(Math.min(ctxMag, synMag));
 
-    const minLen = Math.min(context.length, synthesisVector.length);
-    let dotAcc = 0;
-    for (let i = 0; i < minLen; i++) {
-      dotAcc += context[i] * synthesisVector[i];
-    }
-    const normalizedDelta = dotAcc / (minLen || 1);
     const staticFloorMargin = clamp01(normalizedDelta - this.confidenceFloor + 1) / 2;
 
     const recencyStability = this.computeRecencyStability();
@@ -145,23 +147,20 @@ export class HolographicEtch {
     synthesisVector: number[],
     note?: string,
   ): EtchRecord {
-    const minLen = Math.min(context.length, synthesisVector.length);
-    let deltaWeight = 0;
-    for (let i = 0; i < minLen; i++) {
-      deltaWeight += context[i] * synthesisVector[i];
-    }
-    const normalizedDelta = deltaWeight / (minLen || 1);
+    const normalizedDelta = computeNormalizedDelta(context, synthesisVector);
 
     if (normalizedDelta < this.confidenceFloor) {
-      const skipped: EtchRecord = {
+      const { score } = this.computeConfidence(context, synthesisVector, normalizedDelta);
+      const skipped: EtchRecord = Object.freeze({
         hash: '',
-        deltaWeight: 0,
+        deltaWeight: normalizedDelta,
+        status: 'SKIPPED_ETCh',
+        reason: 'skipped-low-confidence',
+        confidenceScore: score,
+        confidenceFloor: this.confidenceFloor,
         note: 'skipped-low-confidence',
         timestamp: new Date().toISOString(),
-      };
-      // Audit trail: retain skip records on the dedicated audit ring so
-      // downstream replay can distinguish "rejected" from "never seen"
-      // without polluting committed-etch consumers.
+      });
       if (this.auditLog) this.audit.push(skipped);
       return skipped;
     }
@@ -282,7 +281,9 @@ function computeNormalizedDelta(context: ContextTensor, synthesisVector: number[
   for (let i = 0; i < minLen; i++) {
     deltaWeight += context[i] * synthesisVector[i];
   }
-  return deltaWeight / (minLen || 1);
+  const delta = deltaWeight / (minLen || 1);
+  if (!Number.isFinite(delta)) throw new RangeError('Etch delta must be finite');
+  return delta;
 }
 
 function clamp01(x: number): number {

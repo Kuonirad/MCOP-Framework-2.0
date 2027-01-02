@@ -86,7 +86,9 @@ class MCOPHolographicEtch(HolographicEtch):
     ) -> None:
         super().__init__(confidence_floor=confidence_floor, **kwargs)
         for record in etches or ():
-            self._etches.push(record)
+            # A replayed audit can contain skips, including legacy empty hashes.
+            if record.hash:
+                self._etches.push(record)
             if self.audit_log:
                 self._audit.push(record)
 

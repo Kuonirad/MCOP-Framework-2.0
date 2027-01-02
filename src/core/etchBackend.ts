@@ -6,6 +6,7 @@
  */
 
 import type { EtchRecord } from './types';
+import { validEtchDecision } from './etchDecision';
 import type { PositiveGrowthEvent } from './positiveResonanceAmplifier';
 import type { EtchSnapshot, SnapshotMetadata } from './snapshotTypes';
 
@@ -176,23 +177,22 @@ export class FileEtchBackend implements EtchStorageBackend {
       throw new Error(`Unsupported etch snapshot version: ${snapshot.metadata.version}`);
     }
 
-    // Basic integrity check on accepted etches
+    // Validate both streams before replacing any existing data. Snapshots
+    // lack the original vectors, so these checks cannot recompute digests.
     for (const record of snapshot.etches) {
-      if (record.hash) {
-        // We don't have the original context here, so we do a lighter check.
-        // Full verification would require storing the payload used for hashing.
-        if (!record.hash || record.hash.length < 10) {
-          throw new Error(`Invalid etch hash detected during restore: ${record.hash}`);
-        }
+      if (!record.hash || record.hash.length < 10 || !validEtchDecision(record.hash, record)) {
+        throw new Error(`Invalid etch hash or decision during restore: ${record.hash}`);
       }
+    }
+    for (const record of snapshot.audit ?? []) {
+      if (!validEtchDecision(record.hash, record)) throw new Error('Invalid Etch audit decision');
     }
 
     this.clear();
 
-    for (const r of snapshot.etches) this.appendEtch(r);
-    if (snapshot.audit) {
-      for (const r of snapshot.audit) this.appendAudit?.(r);
-    }
+    // Snapshots are newest first. Append oldest first to preserve replay order.
+    for (const r of [...snapshot.etches].reverse()) this.appendEtch(r);
+    for (const r of [...(snapshot.audit ?? [])].reverse()) this.appendAudit(r);
     if (snapshot.growthEvents) {
       for (const e of snapshot.growthEvents) this.appendGrowthEvent?.(e);
     }
