@@ -1,5 +1,5 @@
 # OpenSSF Scorecard requires the base image to be pinned by digest.
-# Refresh with: docker buildx imagetools inspect python:3.12-slim
+# Refresh with: docker buildx imagetools inspect python:3.15-slim
 FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -8,19 +8,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Hash-pinned bootstrap (pip itself) and runtime deps satisfy OpenSSF
-# Scorecard's Pinned-Dependencies check. Regenerate the lock files via:
-#   python -m piptools compile --allow-unsafe --generate-hashes \
-#     -o .github/requirements/pip-bootstrap.txt \
-#     .github/requirements/pip-bootstrap.in
-#   python -m piptools compile --allow-unsafe --generate-hashes \
-#     -o .github/requirements/cuda-server-runtime.txt \
-#     .github/requirements/cuda-server-runtime.in
+# Use the regeneration commands in the two .in files. The slim image
+# has no build toolchain, so only install hash-pinned binary wheels.
 COPY .github/requirements/pip-bootstrap.txt /tmp/pip-bootstrap.txt
 COPY .github/requirements/cuda-server-runtime.txt /tmp/cuda-server-runtime.txt
 
-RUN python -m pip install --no-cache-dir --require-hashes --no-deps -r /tmp/pip-bootstrap.txt && \
-    python -m pip install --no-cache-dir --require-hashes -r /tmp/cuda-server-runtime.txt
+RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes --no-deps -r /tmp/pip-bootstrap.txt && \
+    python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/cuda-server-runtime.txt
 
 COPY mcop_cuda_server/ /app/mcop_cuda_server/
 COPY mcop_package/ /app/mcop_package/
