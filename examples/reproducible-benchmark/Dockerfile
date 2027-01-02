@@ -67,7 +67,7 @@ COPY docs/benchmarks/results.json ./docs/benchmarks/results.json
 COPY examples/reproducible-benchmark/requirements.lock.txt /tmp/requirements.lock.txt
 ENV PATH="/opt/benchmark/bin:${PATH}"
 RUN python3 -m venv /opt/benchmark \
- && python3 -m pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock.txt \
+ && python3 -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.lock.txt \
  && python3 -m pip check
 
 # Bundle scripts + notebook last so they invalidate the smallest cache layer.

@@ -86,15 +86,16 @@ Output lands in `./examples/reproducible-benchmark/out/`.
 
 ### Option C — Host-only (no Docker)
 
-If you have Node 22.23.3 + pnpm 9.15.0 + Python 3.12 already installed:
+Use the Node.js version in [`.nvmrc`](../../.nvmrc), pnpm 9.15.0 and the Python version in the [benchmark Dockerfile](./Dockerfile).
 
 ```bash
 python3 -m venv .venv-benchmark
 . .venv-benchmark/bin/activate
-python3 -m pip install --require-hashes -r examples/reproducible-benchmark/requirements.lock.txt
+python3 -m pip install --only-binary=:all: --require-hashes -r examples/reproducible-benchmark/requirements.lock.txt
 pnpm install --frozen-lockfile
 pnpm benchmark:refresh
 git diff --exit-code docs/benchmarks/results.json   # PASS = empty diff
+export REPO_ROOT="$PWD" OUT_DIR="$PWD/examples/reproducible-benchmark/out"
 jupyter nbconvert --to notebook --execute \
   examples/reproducible-benchmark/notebooks/reproduce-22700-ops.ipynb \
   --output executed.ipynb
@@ -110,12 +111,12 @@ drifts from the committed snapshot.
 ```
 examples/reproducible-benchmark/
 ├── README.md                               # This file
-├── Dockerfile                              # Pinned Node 22.23.3 + pnpm 9.15.0 + Python 3.12
+├── Dockerfile                              # Pinned Node.js and Python images, plus pnpm 9.15.0
 ├── compose.yml                             # One-line `docker compose up`
 ├── run-benchmark.sh                        # Container entrypoint — regenerate + verify
 ├── verify.sh                               # Byte-identity check + manifest emitter
 ├── requirements.txt                        # Python deps (jupyter, pandas, matplotlib)
-├── requirements.lock.txt                   # Hash-pinned Python 3.12 environment
+├── requirements.lock.txt                   # Hash-pinned Python 3.15 environment
 ├── Dockerfile.dockerignore                  # Allowlisted repo-root build context
 └── notebooks/
     └── reproduce-22700-ops.ipynb           # Self-certifying Jupyter notebook
