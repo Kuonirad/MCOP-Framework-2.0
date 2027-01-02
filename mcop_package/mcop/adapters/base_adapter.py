@@ -17,12 +17,12 @@ from __future__ import annotations
 import hashlib
 import math
 import time
-import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from mcop.canonical_encoding import canonical_digest
 from mcop.triad import (
+    content_addressed_trace_id,
     cosine,
     estimate_entropy,
     magnitude,
@@ -192,13 +192,20 @@ class StigmergyStore:
         metadata: Optional[Dict[str, Any]] = None,
     ) -> PheromoneTrace:
         parent_hash = self._traces[-1].hash if self._traces else None
-        trace_id = str(uuid.uuid4())
         weight = cosine(context, synthesis_vector)
+        sealed_metadata = metadata or {}
+        trace_id = content_addressed_trace_id(
+            list(context),
+            list(synthesis_vector),
+            weight,
+            metadata=sealed_metadata,
+            parent_hash=parent_hash,
+        )
         payload = {
             "id": trace_id,
             "context": list(context),
             "synthesisVector": list(synthesis_vector),
-            "metadata": metadata or {},
+            "metadata": sealed_metadata,
             "weight": weight,
         }
         trace = PheromoneTrace(
@@ -208,7 +215,7 @@ class StigmergyStore:
             context=list(context),
             synthesis_vector=list(synthesis_vector),
             weight=weight,
-            metadata=metadata or {},
+            metadata=sealed_metadata,
             timestamp=_now_iso(),
         )
         self._traces.append(trace)

@@ -12,8 +12,9 @@
  * MCOP memory rather than each being a silo.
  *
  * Every public surface returns a `MCOPProvenance` block carrying the
- * SHA-256 etch hash, the Stigmergy Merkle root, a UUID-v4 traceId, and an
- * ISO8601 timestamp. This is the same provenance shape the deterministic
+ * SHA-256 etch hash, the Stigmergy Merkle root, a content-addressed traceId,
+ * and an ISO8601 timestamp. The timestamp is observational and is not part of
+ * the trace digest. This is the same provenance shape the deterministic
  * benchmark snapshot guarantees, so callers can stitch ecosystem traffic
  * into the same Holographic Etch ledger that backs the v2.4 reproducible
  * benchmark badge.

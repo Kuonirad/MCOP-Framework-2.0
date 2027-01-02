@@ -193,7 +193,9 @@ that exercise the **real** dynamic-import probe path on this VM (no
    and call `.synthesize('Φ-N audit', { note: '...' })`. Assert
    `result.events[0].details.accelerator.resolvedFrom==='auto-not-capable'` and
    that `requestedDevice` AND `substrateLineage` are both **`undefined`** on
-   the disabled path. The merkleRoot should match `/^[0-9a-f]+$/`.
+   the disabled path. The synthesis seal omits `timestamp`, `durationMs`, and
+   `merkleRoot` from that leaf: those bind wall-clock time, so they are not
+   part of the replayable step root.
 4. Build `ortInjection` returning `listSupportedBackends: () => ['CUDAExecutionProvider', 'CPUExecutionProvider']`,
    `InferenceSession.create()` returning a session whose `endProfiling()` emits
    `[{ args: { provider: 'CUDAExecutionProvider' } }]`. Pass it to

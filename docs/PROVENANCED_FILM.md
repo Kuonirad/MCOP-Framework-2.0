@@ -24,20 +24,25 @@ signal becomes a verifiable provenance edge. It is not ceremony.
 
 Each shot is a canonical `ShotProvenanceRecord` — the MMR claim:
 
-```jsonc
+```json
 {
   "shotIndex": 3,
   "prompt": "[continuation …] a solitary rover crosses the lunar south pole …",
   "seed": 4242,
   "model": "wan-2.1",
-  "adapter": "deterministic-stub",     // a real Vidu / Kling / Higgsfield call in production
+  "adapter": "deterministic-stub",
   "durationSeconds": 5,
   "assetUrl": "https://reel.local/lunar/clip-3.mp4",
-  "fingerprintDigest": "…",            // canonical digest of this clip's generated fingerprint
-  "priorFingerprintDigest": "…",       // Direct Forcing edge: the clip this shot conditioned on
-  "priorShotLeaf": "…"                 // chain edge: the prior shot's MMR leaf
+  "fingerprintDigest": "…",
+  "priorFingerprintDigest": "…",
+  "priorShotLeaf": "…"
 }
 ```
+
+`adapter` is the deterministic stub in this example and a real Vidu, Kling, or
+Higgsfield call in production. `fingerprintDigest` is the canonical digest of
+this clip's generated fingerprint. `priorShotLeaf` is the chain edge: the prior
+shot's MMR leaf.
 
 `priorFingerprintDigest` is the load-bearing field: it records the digest of the
 **actual prior clip's fingerprint**, so the provenance proves the conditioning

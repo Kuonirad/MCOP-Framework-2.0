@@ -81,6 +81,16 @@ function flagshipTriadFingerprint() {
   );
   const optionalEtch = new HolographicEtch({ confidenceFloor: 0, maxEtches: 8 })
     .applyEtch(TRIAD_CONTEXT, TRIAD_SYNTHESIS);
+  const defaultMemory = new StigmergyV5({
+    resonanceThreshold: 0.25,
+    adaptiveThreshold: false,
+    maxTraces: 8,
+  });
+  const defaultTrace = defaultMemory.recordTrace(
+    TRIAD_CONTEXT,
+    TRIAD_SYNTHESIS,
+    TRIAD_METADATA,
+  );
   const embeddingTensor = new NovaNeoEncoder({
     dimensions: 16,
     normalize: true,
@@ -120,6 +130,10 @@ function flagshipTriadFingerprint() {
     optional_fields: {
       trace_hash: optionalTrace.hash,
       etch_hash: optionalEtch.hash,
+    },
+    default_trace: {
+      trace_id: defaultTrace.id,
+      trace_hash: defaultTrace.hash,
     },
     embedding: { tensor_sha256: tensorSha256(embeddingTensor) },
     unicode_policy: { tensor_sha256: tensorSha256(unicodeTensor) },

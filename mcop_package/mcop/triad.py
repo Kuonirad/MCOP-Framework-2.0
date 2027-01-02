@@ -17,7 +17,6 @@ import inspect
 import math
 import struct
 import unicodedata
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import (
@@ -691,8 +690,48 @@ class _CircularBuffer(Generic[_T]):
         return list(self.values())
 
 
+TRACE_ID_SEAL = "mcop-trace-id/1"
+
+
+def content_addressed_trace_id(
+    context: Sequence[float],
+    synthesis_vector: Sequence[float],
+    weight: float,
+    metadata: Optional[Mapping[str, Any]] = None,
+    semantic_context: Optional[Sequence[float]] = None,
+    parent_hash: Optional[str] = None,
+) -> str:
+    """Identifier derived from the sealed trace body and its parent link.
+
+    The same body and parent always yield the same id, so a trace hash that
+    includes the id replays without a caller-supplied UUID. Wall-clock time
+    is not an input. Byte-identical to ``contentAddressedTraceId`` in the
+    TypeScript core. An explicit trace id bypasses this and keeps the
+    historical v5 digest.
+    """
+    return canonical_digest(
+        {
+            "seal": TRACE_ID_SEAL,
+            "context": list(context),
+            "synthesisVector": list(synthesis_vector),
+            "weight": weight,
+            "metadata": None if metadata is None else dict(metadata),
+            "semanticContext": (
+                None if semantic_context is None else list(semantic_context)
+            ),
+            "parentHash": parent_hash,
+        }
+    )
+
+
 class StigmergyV5:
-    """Bounded, adaptive, RFC-8785-sealed stigmergic memory."""
+    """Bounded, adaptive, RFC-8785-sealed stigmergic memory.
+
+    When ``trace_id`` is omitted and no ``id_factory`` was supplied, the
+    trace id is :func:`content_addressed_trace_id`. Pass ``id_factory`` only
+    to opt out of that replayable id; a factory that returns random UUIDs
+    makes the trace hash unreproducible again.
+    """
 
     def __init__(
         self,
@@ -744,7 +783,9 @@ class StigmergyV5:
         self.growth_bias = _clamp01(growth_bias)
         self._last_accepted_threshold = self.resonance_threshold
         self._traces: _CircularBuffer[PheromoneTrace] = _CircularBuffer(max_traces)
-        self._id_factory = id_factory or (lambda: str(uuid.uuid4()))
+        # None means content-addressed ids. A supplied factory is an explicit
+        # opt-out and is not consulted when the caller passes trace_id.
+        self._id_factory = id_factory
         self._clock = clock or (lambda: datetime.now(tz=timezone.utc))
 
     @property
@@ -767,9 +808,6 @@ class StigmergyV5:
         metadata_values = dict(metadata) if metadata is not None else None
         parent = self._traces.last()
         parent_hash = parent.hash if parent is not None else None
-        # TypeScript uses nullish coalescing here: an explicitly supplied
-        # empty identifier is retained rather than treated as absent.
-        identifier = self._id_factory() if trace_id is None else trace_id
         context_magnitude = magnitude(context_values)
         synthesis_magnitude = magnitude(synthesis_values)
         weight = (
@@ -778,6 +816,21 @@ class StigmergyV5:
             else dot(context_values, synthesis_values)
             / (context_magnitude * synthesis_magnitude)
         )
+        # TypeScript uses nullish coalescing here: an explicitly supplied
+        # empty identifier is retained rather than treated as absent.
+        if trace_id is not None:
+            identifier = trace_id
+        elif self._id_factory is not None:
+            identifier = self._id_factory()
+        else:
+            identifier = content_addressed_trace_id(
+                context_values,
+                synthesis_values,
+                weight,
+                metadata=metadata_values,
+                semantic_context=semantic_values,
+                parent_hash=parent_hash,
+            )
 
         payload: Dict[str, Any] = {
             "id": identifier,
@@ -1597,6 +1650,17 @@ def _cli(argv: Optional[Sequence[str]] = None) -> int:
         metadata=None,
         trace_id="223e4567-e89b-42d3-a456-426614174000",
     )
+    default_memory = StigmergyV5(
+        resonance_threshold=0.25,
+        max_traces=8,
+        adaptive_threshold=False,
+        clock=fixed_time,
+    )
+    default_trace = default_memory.record_trace(
+        context,
+        synthesis,
+        {"stage": "cross-language-parity", "sequence": 1},
+    )
     optional_etch = etcher.apply_etch(context, synthesis, note=None)
 
     embedding_tensor = NovaNeoEncoder(
@@ -1645,6 +1709,10 @@ def _cli(argv: Optional[Sequence[str]] = None) -> int:
             "optional_fields": {
                 "trace_hash": optional_trace.hash,
                 "etch_hash": optional_etch.hash,
+            },
+            "default_trace": {
+                "trace_id": default_trace.id,
+                "trace_hash": default_trace.hash,
             },
             "embedding": {"tensor_sha256": _tensor_sha256(embedding_tensor)},
             "unicode_policy": {"tensor_sha256": _tensor_sha256(unicode_tensor)},

@@ -6,12 +6,31 @@ import { StigmergyV5 } from './stigmergyV5';
 import { HolographicEtch } from './holographicEtch';
 
 /**
+ * Seal id for a synthesis provenance event. v1 hashed the wall-clock
+ * timestamp, so those roots were unique per run. v2 seals the stage, the
+ * logical index, and the details, and leaves the clock as metadata.
+ *
+ * This is a breaking change for roots issued by `SynthesisProvenanceTracer`
+ * before v2. Those roots cannot be reproduced by re-running the step. Re-issue
+ * them. Receipts that hash an explicit Stigmergy trace id (including the
+ * plugin decision-log receipt) do not use this seal and are unchanged.
+ */
+export const PROVENANCE_EVENT_SEAL = 'mcop-provenance-event/2' as const;
+
+/**
  * Full Synthesis Provenance Tracer — composes the MCOP triad and emits a
  * Merkle-chained audit trail for every synthesis. Each event hash covers the
  * previous root, so any tampering invalidates every subsequent entry.
  */
 export interface ProvenanceEvent {
+  seal: typeof PROVENANCE_EVENT_SEAL;
   stage: 'encode' | 'trace' | 'etch' | 'synthesize';
+  /** Monotonic index in this tracer, starting at 0. Part of the seal. */
+  index: number;
+  /**
+   * Wall-clock observation time. Not part of the seal: the same input, config,
+   * and prior state share a root when this string differs.
+   */
   timestamp: string;
   hash: string;
   parentHash?: string;
@@ -92,8 +111,9 @@ export class SynthesisProvenanceTracer {
       const ev = this.events[i];
       const expectedParent = i === 0 ? undefined : this.events[i - 1].hash;
       if (ev.parentHash !== expectedParent) return { ok: false, brokenAt: i };
-      const recomputed = merkleHash(
-        { stage: ev.stage, timestamp: ev.timestamp, details: ev.details },
+      if (ev.seal !== PROVENANCE_EVENT_SEAL || ev.index !== i) return { ok: false, brokenAt: i };
+      const recomputed = provenanceEventHash(
+        { stage: ev.stage, index: ev.index, details: ev.details },
         ev.parentHash,
       );
       if (recomputed !== ev.hash) return { ok: false, brokenAt: i };
@@ -108,9 +128,18 @@ export class SynthesisProvenanceTracer {
 
   private append(stage: ProvenanceEvent['stage'], details: Record<string, unknown>): ProvenanceEvent {
     const parentHash = this.events.at(-1)?.hash;
+    const index = this.events.length;
     const timestamp = new Date().toISOString();
-    const hash = merkleHash({ stage, timestamp, details }, parentHash);
-    const event: ProvenanceEvent = { stage, timestamp, hash, parentHash, details };
+    const hash = provenanceEventHash({ stage, index, details }, parentHash);
+    const event: ProvenanceEvent = {
+      seal: PROVENANCE_EVENT_SEAL,
+      stage,
+      index,
+      timestamp,
+      hash,
+      parentHash,
+      details,
+    };
     this.events.push(event);
     return event;
   }
@@ -123,4 +152,19 @@ function sha256(value: string): string {
 function merkleHash(payload: unknown, parentHash?: string): string {
   // RFC 8785 canonical JSON: see `canonicalEncoding.ts` for rationale.
   return canonicalDigest({ payload, parentHash: parentHash ?? null });
+}
+
+function provenanceEventHash(
+  event: { stage: ProvenanceEvent['stage']; index: number; details: Record<string, unknown> },
+  parentHash?: string,
+): string {
+  return merkleHash(
+    {
+      seal: PROVENANCE_EVENT_SEAL,
+      stage: event.stage,
+      index: event.index,
+      details: event.details,
+    },
+    parentHash,
+  );
 }

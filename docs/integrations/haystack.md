@@ -10,8 +10,8 @@
 A drop-in Haystack 2.x `DocumentStore` implementation backed by the
 MCOP triad. Every `writeDocuments` call funnels through encode → record
 → etch; every `recallByResonance` returns the best-matching document
-along with `MCOPProvenance` (etch hash, Merkle root, UUID-v4 trace id,
-ISO8601 timestamp).
+along with `MCOPProvenance` (etch hash, Merkle root, content-addressed
+trace id, ISO8601 timestamp).
 
 The TS shim does **not** depend on any Haystack package; the Python
 shim does **not** depend on `haystack-ai`. Both can be vendored into
