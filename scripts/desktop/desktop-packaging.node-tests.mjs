@@ -34,40 +34,40 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 
 test('selects deterministic official Node archives for Windows and Linux', () => {
   assert.equal(
-    archiveSpec('22.23.3', 'x86_64-pc-windows-msvc').archive,
-    'node-v22.23.3-win-x64.zip',
+    archiveSpec('22.23.5', 'x86_64-pc-windows-msvc').archive,
+    'node-v22.23.5-win-x64.zip',
   );
   assert.equal(
-    archiveSpec('22.23.3', 'x86_64-unknown-linux-gnu').binary,
-    'node-v22.23.3-linux-x64/bin/node',
+    archiveSpec('22.23.5', 'x86_64-unknown-linux-gnu').binary,
+    'node-v22.23.5-linux-x64/bin/node',
   );
   assert.equal(
-    expectedChecksum(`${'a'.repeat(64)}  node-v22.23.3-win-x64.zip\n`, 'node-v22.23.3-win-x64.zip'),
+    expectedChecksum(`${'a'.repeat(64)}  node-v22.23.5-win-x64.zip\n`, 'node-v22.23.5-win-x64.zip'),
     'a'.repeat(64),
   );
 });
 
 test('pins Node sidecar downloads to compile-time SHA-256 digests', () => {
-  assert.equal(resolvePinnedNodeVersion('22.23.3'), '22.23.3');
+  assert.equal(resolvePinnedNodeVersion('22.23.5'), '22.23.5');
   assert.throws(() => resolvePinnedNodeVersion('99.0.0'), /Unpinned desktop Node version/);
   assert.equal(
-    pinnedArchiveSha256('22.23.3', 'node-v22.23.3-linux-x64.tar.xz'),
-    NODE_SIDECAR_PINS['22.23.3']['node-v22.23.3-linux-x64.tar.xz'].archiveSha256,
+    pinnedArchiveSha256('22.23.5', 'node-v22.23.5-linux-x64.tar.xz'),
+    NODE_SIDECAR_PINS['22.23.5']['node-v22.23.5-linux-x64.tar.xz'].archiveSha256,
   );
   assert.equal(
-    pinnedArchiveSha256('22.23.3', 'node-v22.23.3-win-x64.zip'),
-    '2b0ff57b049cda1bbcea2240eec20467018713c1efe1f7360c2681859b90ed71',
+    pinnedArchiveSha256('22.23.5', 'node-v22.23.5-win-x64.zip'),
+    '4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3',
   );
   assert.equal(
-    pinnedBinarySha256('22.23.3', 'node-v22.23.3-win-x64.zip'),
-    '9c9245166b4a8e182e0b797da9c20136117ff24368eaff1fec8343a123c8db0e',
+    pinnedBinarySha256('22.23.5', 'node-v22.23.5-win-x64.zip'),
+    '247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a',
   );
   assert.equal(
-    nodeDistUrl('22.23.3', 'node-v22.23.3-linux-x64.tar.xz'),
-    'https://nodejs.org/dist/v22.23.3/node-v22.23.3-linux-x64.tar.xz',
+    nodeDistUrl('22.23.5', 'node-v22.23.5-linux-x64.tar.xz'),
+    'https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz',
   );
   assert.throws(
-    () => nodeDistUrl('22.23.3', 'node-v22.23.3-evil.tar.xz'),
+    () => nodeDistUrl('22.23.5', 'node-v22.23.5-evil.tar.xz'),
     /No desktop Node pin/,
   );
   assert.throws(
@@ -94,9 +94,9 @@ test('trusts only v2 Node sidecar manifests whose executable still matches', () 
   const expected = {
     outputBinary,
     runtimeManifest,
-    nodeVersion: '22.23.3',
+    nodeVersion: '22.23.5',
     target: 'x86_64-pc-windows-msvc',
-    archive: 'node-v22.23.3-win-x64.zip',
+    archive: 'node-v22.23.5-win-x64.zip',
     archiveSha256: 'a'.repeat(64),
     binarySha256,
   };
