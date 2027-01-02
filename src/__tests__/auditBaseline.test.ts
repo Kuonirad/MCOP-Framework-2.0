@@ -4,11 +4,11 @@ import ts from 'typescript';
 
 const repoRoot = path.resolve(__dirname, '../..');
 const canonicalPackageVersion = '2.4.0';
-const canonicalNode = '22.23.3';
+const canonicalNode = '22.23.5';
 const desktopPackagerNodeRange = '>=22.22.3 <25';
 const canonicalPnpm = '9.15.0';
 const canonicalNodeImage =
-  'node:22.23.3-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c';
+  'node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb';
 
 function read(relativePath: string): string {
   return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
