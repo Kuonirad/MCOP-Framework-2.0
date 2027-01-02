@@ -128,11 +128,10 @@ export function writePositiveImpactReport(checkResults, capturedAt) {
         score,
         metrics: audit?.metrics ?? null,
         substrate: audit?.substrate ?? null,
-        checks: checkResults.map(({ label, passed, durationMs }) => ({
-          label,
-          passed,
-          durationMs,
-        })),
+        checks: checkResults.map(({ label, passed, durationMs }, index) => {
+          const skippedEtch = audit?.checks?.[index]?.skippedEtch;
+          return { label, passed, durationMs, ...(skippedEtch && { skippedEtch }) };
+        }),
         merkleRoot: audit?.metrics?.merkleRoot ?? null,
       },
       null,

@@ -141,6 +141,19 @@ describe('auditCycle', () => {
     expect(report?.thermoFreeEnergyDelta).toBeNull();
   });
 
+  it('seals the actual rejection evidence on unlanded work', () => {
+    const items = [...SAMPLE_WORK, { ...SAMPLE_WORK[0], landed: false }];
+    const report = auditCycle(items, SAMPLE_FACTS)!;
+    const other = auditCycle(items, SAMPLE_FACTS, { confidenceFloor: 0.6 })!;
+    expect(report.workItems[0]).not.toHaveProperty('skippedEtch');
+    expect(report.workItems.at(-1)?.skippedEtch).toEqual({
+      status: 'SKIPPED_ETCh', reason: 'skipped-low-confidence', confidenceFloor: 0.65,
+      deltaWeight: expect.closeTo(-0.85), confidenceScore: expect.any(Number),
+    });
+    expect(other.growthMerkleRoot).not.toBe(report.growthMerkleRoot);
+    expect(other.merkleRoot).not.toBe(report.merkleRoot);
+  });
+
   it('is deterministic across runs (hashes and values are replayable)', () => {
     const a = auditCycle(SAMPLE_WORK, SAMPLE_FACTS, { now: FIXED_NOW })!;
     const b = auditCycle(SAMPLE_WORK, SAMPLE_FACTS, { now: FIXED_NOW })!;

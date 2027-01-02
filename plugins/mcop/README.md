@@ -24,10 +24,12 @@ For the first example, use the IDs "1" and "2" and the exact capitalization abov
 
 | Workflow | Input | Output | Limit |
 | --- | --- | --- | --- |
-| [Trace replay](skills/trace-replay/SKILL.md) | Ordered IDs, contexts, decisions and an optional prior receipt | Trace and etch hashes, final root or first difference | A separately retained root helps detect replacement of both log and receipt. No identity or time attestation. |
+| [Trace replay](skills/trace-replay/SKILL.md) | Ordered IDs, contexts, decisions and an optional prior receipt | Trace hashes, Etch digests or rejection scores, final root or first difference | A separately retained root helps detect replacement of both log and receipt. No identity or time attestation. |
 | [Evidence audit](skills/evidence-audit/SKILL.md) | Claims, source labels, stances and explicit support weights | Grounding index, Guardian verdict and review flags | Scores depend on supplied weights. No automatic fact checking or source retrieval. |
 
-The `mcop-trace-v1` format uses the MCOP protocol 2.4.0 hash backend with 32 normalized dimensions. Each step encodes its context and decision independently. Holographic Etch runs with a zero confidence floor so that every decision receives an etch hash. Stigmergy v5 binds the ID, vectors, weight, format, protocol and etch hash to its previous trace. The receipt omits raw text and time. Keep the source log and a trusted copy of the root for future checks.
+The `mcop-trace-v1` format uses the MCOP protocol 2.4.0 hash backend with 32 normalized dimensions. Each step encodes its context and decision independently. A nonnegative normalized dot product produces an Etch hash. A negative one leaves `etch` empty and adds a `skipped_etch` object with the `SKIPPED_ETCh` status, reason, signed delta, adaptive confidence score and zero floor. Stigmergy v5 binds the ID, vectors, weight, format, protocol and Etch decision to the previous trace. The receipt omits raw text and time.
+
+Older receipts with an empty Etch hash and no rejection evidence are incomplete. Re-record those logs with their original inputs and store the new root separately. Receipts with only committed Etches keep their previous roots.
 
 Read the [privacy notice](PRIVACY.md) before sharing sensitive logs. Use [GitHub issues](https://github.com/Kuonirad/MCOP-Framework-2.0/issues) for support with synthetic examples.
 

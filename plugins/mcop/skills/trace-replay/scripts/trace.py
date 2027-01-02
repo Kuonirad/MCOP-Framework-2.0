@@ -46,12 +46,22 @@ def record(steps):
         context = encoder.encode(step["context"])
         decision = encoder.encode(step["decision"])
         etch = etcher.apply_etch(context, decision)
+        # Bind rejection evidence to the trace without changing committed receipts.
+        decision_fields = {"etch": etch.hash}
+        if etch.status == "SKIPPED_ETCh":
+            decision_fields["skipped_etch"] = {
+                "status": etch.status,
+                "reason": etch.reason,
+                "delta_weight": etch.delta_weight,
+                "confidence_score": etch.confidence_score,
+                "confidence_floor": etch.confidence_floor,
+            }
         trace = memory.record_trace(
             context, decision,
-            {"format": FORMAT, "protocol": TRIAD_PROTOCOL_VERSION, "etch": etch.hash},
+            {"format": FORMAT, "protocol": TRIAD_PROTOCOL_VERSION, **decision_fields},
             trace_id=step["id"],
         )
-        rows.append({"trace": trace.hash, "etch": etch.hash})
+        rows.append({"trace": trace.hash, **decision_fields})
     return {
         "format": FORMAT, "protocol": TRIAD_PROTOCOL_VERSION,
         "entries": rows, "root": memory.get_merkle_root(),
@@ -60,6 +70,31 @@ def record(steps):
 
 def is_digest(value):
     return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
+
+
+def valid_entry(row):
+    if not isinstance(row, dict) or not is_digest(row.get("trace")):
+        return False
+    if is_digest(row.get("etch")):
+        return set(row) == {"trace", "etch"}
+    if set(row) != {"trace", "etch", "skipped_etch"} or row["etch"] != "":
+        return False
+    skip = row["skipped_etch"]
+    if not isinstance(skip, dict) or set(skip) != {
+        "status", "reason", "delta_weight", "confidence_score", "confidence_floor",
+    }:
+        return False
+    # Booleans compare equal to 0 and 1 in Python. Check types before replay.
+    # Both vectors are normalized, so the signed mean product is bounded.
+    return (
+        skip["status"] == "SKIPPED_ETCh"
+        and skip["reason"] == "skipped-low-confidence"
+        and all(type(skip[key]) in (int, float)
+                for key in ("delta_weight", "confidence_score", "confidence_floor"))
+        and skip["confidence_floor"] == 0.0
+        and -1 <= skip["delta_weight"] < skip["confidence_floor"]
+        and 0 <= skip["confidence_score"] <= 1
+    )
 
 
 def verify(steps, receipt, expected_root):
@@ -76,12 +111,8 @@ def verify(steps, receipt, expected_root):
     ):
         raise ValueError("Invalid receipt root or entry count")
     for row in entries:
-        if (
-            not isinstance(row, dict)
-            or set(row) != {"trace", "etch"}
-            or not all(map(is_digest, row.values()))
-        ):
-            raise ValueError("Invalid trace or etch digest")
+        if not valid_entry(row):
+            raise ValueError("Invalid trace digest or Etch decision")
     if expected_root is not None and not is_digest(expected_root):
         raise ValueError("Expected root must be a lowercase SHA-256 digest")
 
