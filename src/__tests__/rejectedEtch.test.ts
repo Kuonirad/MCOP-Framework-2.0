@@ -68,6 +68,10 @@ it('persists skipped rows across restarts and snapshot restore in their original
     const snapshot = storage.createSnapshot();
     expect(snapshot.audit).toEqual(rows);
     expect(snapshot.etches).toEqual([rows[1]]);
+    const commitsOnly = new FileEtchBackend(join(dir, 'commits'));
+    const prior = new HolographicEtch({ storage: commitsOnly }).applyEtch([1], [0.8]);
+    expect(() => commitsOnly.restoreFromSnapshot(snapshot)).toThrow(/Enable audit storage/);
+    expect(commitsOnly.loadRecentEtches(3)).toEqual([prior]);
     expect(() => storage.restoreFromSnapshot({ ...snapshot, etches: rows })).toThrow(/Invalid etch/);
     for (const patch of [{ confidenceFloor: -1 }, { confidenceScore: 2 }, { reason: undefined }, { hash: rows[1].hash }]) {
       const audit = [{ ...rows[0], ...patch }];

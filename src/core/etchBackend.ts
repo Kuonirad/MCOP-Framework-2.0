@@ -177,6 +177,13 @@ export class FileEtchBackend implements EtchStorageBackend {
       throw new Error(`Unsupported etch snapshot version: ${snapshot.metadata.version}`);
     }
 
+    if (snapshot.audit?.length && !this.auditPath) {
+      throw new Error('Enable audit storage before restoring an Etch audit trail');
+    }
+    if (snapshot.growthEvents?.length && !this.growthPath) {
+      throw new Error('Enable growth storage before restoring growth events');
+    }
+
     // Validate both streams before replacing any existing data. Snapshots
     // lack the original vectors, so these checks cannot recompute digests.
     for (const record of snapshot.etches) {
@@ -193,9 +200,7 @@ export class FileEtchBackend implements EtchStorageBackend {
     // Snapshots are newest first. Append oldest first to preserve replay order.
     for (const r of [...snapshot.etches].reverse()) this.appendEtch(r);
     for (const r of [...(snapshot.audit ?? [])].reverse()) this.appendAudit(r);
-    if (snapshot.growthEvents) {
-      for (const e of snapshot.growthEvents) this.appendGrowthEvent?.(e);
-    }
+    for (const e of [...(snapshot.growthEvents ?? [])].reverse()) this.appendGrowthEvent(e);
   }
 
   clear(): void {

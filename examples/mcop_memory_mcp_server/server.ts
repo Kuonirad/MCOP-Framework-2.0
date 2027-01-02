@@ -156,7 +156,9 @@ async function callTool(
     return {
       provenance: recorded.provenance,
       trace: { id: recorded.trace.id, hash: recorded.trace.hash, weight: recorded.trace.weight },
-      etch: { hash: recorded.etch.hash, deltaWeight: recorded.etch.deltaWeight, note: recorded.etch.note },
+      etch: recorded.etch.status === 'SKIPPED_ETCh'
+        ? recorded.etch
+        : { hash: recorded.etch.hash, deltaWeight: recorded.etch.deltaWeight, note: recorded.etch.note },
     };
   }
   if (params.name === 'mcop.memory.recall') {

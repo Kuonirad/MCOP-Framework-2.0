@@ -6,6 +6,8 @@ Python integrations can be confirmed forensically equivalent.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mcop.integrations import (
@@ -23,6 +25,7 @@ from mcop.integrations import (
     recall_from_triad,
 )
 from mcop.integrations.triad_harness import (
+    MCOPEtchRecord,
     MCOPHolographicEtch,
     MCOPStigmergy,
     MCOPTriadOptions,
@@ -81,6 +84,26 @@ def test_seeded_audit_does_not_promote_rejections_to_commits() -> None:
     replay = MCOPHolographicEtch(etches=source.audit)
     assert replay.etches == [accepted]
     assert replay.audit == [accepted, skipped]
+
+
+def test_legacy_seeds_keep_empty_hashes_audit_only() -> None:
+    accepted = MCOPEtchRecord("legacy-id", 0.5, "seed", "2026-01-01T00:00:00Z")
+    skipped = MCOPEtchRecord("", 0.0, "skipped-low-confidence", accepted.timestamp)
+    replay = MCOPHolographicEtch(etches=[accepted, skipped])
+    assert replay.etches == [accepted]
+    assert replay.audit == [accepted, skipped]
+
+
+@pytest.mark.parametrize("patch", [
+    {"hash": "f" * 64}, {"status": None}, {"reason": None}, {"note": "other"},
+    {"confidence_score": None}, {"confidence_score": True}, {"confidence_score": 1.1},
+    {"confidence_floor": None}, {"confidence_floor": float("inf")},
+    {"delta_weight": 0.5}, {"delta_weight": float("nan")},
+])
+def test_rejection_seed_must_be_complete_and_consistent(patch: dict) -> None:
+    skipped = MCOPHolographicEtch(confidence_floor=0.5).apply_etch([1.0], [0.25])
+    with pytest.raises(ValueError, match="Invalid Etch seed"):
+        MCOPHolographicEtch(etches=[replace(skipped, **patch)], audit_log=False)
 
 
 def test_legacy_wrapper_does_not_adapt_away_from_its_fixed_threshold() -> None:
