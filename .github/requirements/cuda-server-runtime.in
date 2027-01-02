@@ -1,10 +1,9 @@
 # Top-level runtime deps for the mcop_cuda_server Docker image
 # (the package itself uses only the stdlib; FastAPI is optional and only
 # imported on demand by mcop_cuda_server.fastapi_app:create_app).
-# Regenerate with:
-#   python -m piptools compile --allow-unsafe --generate-hashes \
-#     -o .github/requirements/cuda-server-runtime.txt \
-#     .github/requirements/cuda-server-runtime.in
+# Resolve on Python 3.15 without building from source. Verify wheel installs on
+# both Python 3.12 and 3.15 when changing the slim image or runtime dependencies.
+#   uv pip compile --python-version 3.15 --generate-hashes --no-build --no-strip-extras -o .github/requirements/cuda-server-runtime.txt .github/requirements/cuda-server-runtime.in
 fastapi>=0.168.3
 starlette==1.10.0
 uvicorn[standard]>=0.58.0
