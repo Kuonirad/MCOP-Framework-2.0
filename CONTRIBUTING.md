@@ -93,10 +93,10 @@ replay the failure.
 ## 🛠️ Development setup
 
 The repository uses **pnpm@9.15.0** (pinned via `packageManager` in
-`package.json`) and recommends **Node.js 22.23.3** via `.nvmrc`. CI and release
+`package.json`) and recommends **Node.js 22.23.5** via `.nvmrc`. CI and release
 builds exercise that exact runtime for determinism. Desktop packager hosts may
 use any Node version in `>=22.22.3 <25`; the installed desktop application
-ships its own verified Node 22.23.3 sidecar and does not use the host runtime.
+ships its own verified Node 22.23.5 sidecar and does not use the host runtime.
 The Python surface targets **3.11+**.
 
 ```bash
@@ -105,7 +105,7 @@ git clone https://github.com/<YOUR_USER>/MCOP-Framework-2.0.git
 cd MCOP-Framework-2.0
 
 # Activate the pinned Node version (recommended: nvm or Volta)
-nvm use                              # picks 22.23.3 from .nvmrc
+nvm use                              # picks 22.23.5 from .nvmrc
 
 # Activate pnpm via corepack (first time only)
 corepack enable
