@@ -91,10 +91,11 @@ Use the Node.js version in [`.nvmrc`](../../.nvmrc), pnpm 9.15.0 and the Python 
 ```bash
 python3 -m venv .venv-benchmark
 . .venv-benchmark/bin/activate
-python3 -m pip install --require-hashes -r examples/reproducible-benchmark/requirements.lock.txt
+python3 -m pip install --only-binary=:all: --require-hashes -r examples/reproducible-benchmark/requirements.lock.txt
 pnpm install --frozen-lockfile
 pnpm benchmark:refresh
 git diff --exit-code docs/benchmarks/results.json   # PASS = empty diff
+export REPO_ROOT="$PWD" OUT_DIR="$PWD/examples/reproducible-benchmark/out"
 jupyter nbconvert --to notebook --execute \
   examples/reproducible-benchmark/notebooks/reproduce-22700-ops.ipynb \
   --output executed.ipynb
@@ -115,7 +116,7 @@ examples/reproducible-benchmark/
 ├── run-benchmark.sh                        # Container entrypoint — regenerate + verify
 ├── verify.sh                               # Byte-identity check + manifest emitter
 ├── requirements.txt                        # Python deps (jupyter, pandas, matplotlib)
-├── requirements.lock.txt                   # Hash-pinned Python 3.12 environment
+├── requirements.lock.txt                   # Hash-pinned Python 3.15 environment
 ├── Dockerfile.dockerignore                  # Allowlisted repo-root build context
 └── notebooks/
     └── reproduce-22700-ops.ipynb           # Self-certifying Jupyter notebook

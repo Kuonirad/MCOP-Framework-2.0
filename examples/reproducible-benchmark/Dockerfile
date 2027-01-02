@@ -20,7 +20,7 @@ FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec
 
 # Bookworm's distro Python 3.11.2 is too old for the patched Soup Sieve.
 # Keep both stages on the same Debian release and pin both image digests.
-FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.15.2-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c
 COPY --from=toolchain /usr/local/bin/node /usr/local/bin/node
 COPY --from=toolchain /usr/local/lib/node_modules/corepack /usr/local/lib/node_modules/corepack
 RUN ln -s ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack
@@ -67,7 +67,7 @@ COPY docs/benchmarks/results.json ./docs/benchmarks/results.json
 COPY examples/reproducible-benchmark/requirements.lock.txt /tmp/requirements.lock.txt
 ENV PATH="/opt/benchmark/bin:${PATH}"
 RUN python3 -m venv /opt/benchmark \
- && python3 -m pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock.txt \
+ && python3 -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.lock.txt \
  && python3 -m pip check
 
 # Bundle scripts + notebook last so they invalidate the smallest cache layer.
