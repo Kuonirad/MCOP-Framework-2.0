@@ -93,17 +93,26 @@ proof is the same `{ sibling, side }[]` format the existing parity-locked
 
 ## The receipt
 
-```jsonc
+`claim` is the reasoning claim, verbatim. `leafEntry` is the canonical digest of
+that claim, `size` is the session size the proof is anchored to, and
+`receiptId` is the canonical digest of the body above the id. A real `proof`
+lists one `{ sibling, side }` step per Merkle level; the two steps below show
+the shape.
+
+```json
 {
   "version": "mcop-reasoning-receipt/1.0",
-  "epoch":   "mmr-rfc6962-sha256/1",
-  "claim":     { /* the reasoning claim, verbatim */ },
-  "leafEntry": "…64 hex…",   // canonical digest of claim
+  "epoch": "mmr-rfc6962-sha256/1",
+  "claim": {},
+  "leafEntry": "…64 hex…",
   "leafIndex": 4,
-  "size":      7,             // session size the proof is anchored to
-  "proof":     [ { "sibling": "…", "side": "left" }, … ],
-  "root":      "…64 hex…",
-  "receiptId": "…64 hex…"     // canonical digest of the body above
+  "size": 7,
+  "proof": [
+    { "sibling": "…", "side": "left" },
+    { "sibling": "…", "side": "right" }
+  ],
+  "root": "…64 hex…",
+  "receiptId": "…64 hex…"
 }
 ```
 

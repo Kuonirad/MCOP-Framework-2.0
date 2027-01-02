@@ -8,9 +8,9 @@ MCOP Framework 2.0 is a Next.js 15.5 + React 19 monorepo with a TypeScript core 
 
 ### Node.js / pnpm
 
-- Node.js version is pinned to **22.23.3** via `.nvmrc` and `engines` in `package.json`.
+- `.nvmrc` names Node **22.23.3**. `package.json` `engines` allows `node >=22.22.3 <25` and `pnpm >=9`.
 - pnpm **9.15.0** is pinned via `packageManager` in `package.json`. Enable it with `corepack enable && corepack prepare pnpm@9.15.0 --activate`.
-- `.npmrc` has `engine-strict=true` — mismatched engines will hard-fail.
+- `.npmrc` sets `engine-strict=false`. pnpm warns when Node or pnpm is outside that `engines` range and still installs.
 - Use `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install` (not `--frozen-lockfile`) in agent environments; the lockfile variant may silently skip newly-added deps.
 
 ### Key commands (TypeScript / Next.js)
@@ -30,8 +30,10 @@ MCOP Framework 2.0 is a Next.js 15.5 + React 19 monorepo with a TypeScript core 
 | Task | Command |
 |---|---|
 | Install | `pip install -e './mcop_package[dev]'` |
+| Parity runtime | `pnpm parity:deps` (hash-pinned `rfc8785` for `pnpm parity:check`) |
 | Tests | `cd mcop_package && python3 -m pytest -q` |
 | CLI | `mcop --help` |
+| Self-audit | `pnpm self:audit` (resolves `python3`, then `python`) |
 
 ### Dev server caveats
 
@@ -42,8 +44,8 @@ MCOP Framework 2.0 is a Next.js 15.5 + React 19 monorepo with a TypeScript core 
 ### Testing notes
 
 - Jest 30+ uses `--testPathPatterns` (plural). The singular `--testPathPattern` was **removed** and will error.
-- The test suite runs ~757 tests across 68 suites under jsdom. Expect 5 skipped suites.
-- Python tests run ~246 tests via pytest; no external services needed.
+- `pnpm test -- --runInBand` is the Jest suite and the canonical client-component gate (jsdom). The count moves as tests are added; do not treat a historical total as the expected number. A few suites are skipped on purpose.
+- Python tests live in `mcop_package/` (`python3 -m pytest -q` from that directory). No external services are required, and the count moves with the suite.
 - Cypress e2e tests exist but are exploratory/non-blocking (hydration issue in headless environments). See the testing-frontend skill for details.
 
 ### Python path note

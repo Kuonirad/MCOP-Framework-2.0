@@ -11,21 +11,39 @@ describe('StigmergyV5 Security & Functionality', () => {
     stigmergy = new StigmergyV5();
   });
 
-  test('generates unique IDs for traces', () => {
+  test('omitted trace ids are content-addressed and replay', () => {
+    const once = () => new StigmergyV5().recordTrace(mockContext, mockSynthesis);
+    const trace1 = once();
+    const trace2 = once();
+
+    expect(trace1.id).toBe(trace2.id);
+    expect(trace1.hash).toBe(trace2.hash);
+    expect(trace1.id).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test('a later trace in the same chain gets a different id', () => {
     const trace1 = stigmergy.recordTrace(mockContext, mockSynthesis);
     const trace2 = stigmergy.recordTrace(mockContext, mockSynthesis);
 
     expect(trace1.id).not.toBe(trace2.id);
-    expect(typeof trace1.id).toBe('string');
+    expect(trace1.hash).not.toBe(trace2.hash);
   });
 
-  test('trace IDs should follow UUID v4 format', () => {
-     const trace = stigmergy.recordTrace(mockContext, mockSynthesis);
-     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-     expect(trace.id).toMatch(uuidRegex);
-     // Current format uses crypto.randomUUID()
-     // We check for general randomness/length
-     expect(trace.id.length).toBeGreaterThan(10);
+  test('an explicit trace id is preserved and stays out of the content-address', () => {
+    const trace = stigmergy.recordTrace(mockContext, mockSynthesis, undefined, {
+      traceId: 'trace-explicit',
+    });
+    expect(trace.id).toBe('trace-explicit');
+    expect(trace.hash).toBe(canonicalDigest({
+      payload: {
+        id: 'trace-explicit',
+        context: mockContext,
+        synthesisVector: mockSynthesis,
+        metadata: undefined,
+        weight: trace.weight,
+      },
+      parentHash: null,
+    }));
   });
 
   test('calibrates resonance threshold from recent trace distribution', () => {

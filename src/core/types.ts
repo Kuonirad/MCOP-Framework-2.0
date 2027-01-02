@@ -54,9 +54,10 @@ export interface RecordTraceOptions {
   /** Embedding tensor to seal alongside the hash tensor (dual-key trace). */
   semanticContext?: ContextTensor;
   /**
-   * Optional caller-supplied UUID for deterministic replay and cross-runtime
-   * conformance fixtures. Production callers should normally omit this so the
-   * runtime generates a fresh UUID v4.
+   * Caller-supplied trace id. When omitted, the id is the content-addressed
+   * digest of the sealed body and its parent link (`mcop-trace-id/1`), so the
+   * trace hash replays for the same input and prior chain. Supply an id to
+   * keep a name of your own; that path is unchanged from v5.
    */
   traceId?: string;
 }

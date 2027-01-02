@@ -268,10 +268,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup advertised core runtime
+      # tsup 9 requires modern Node. The packed library still targets Node 18.
+      - name: Set up the pinned build toolchain
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.runtime }}
+          node-version-file: .nvmrc
 
       - name: Build and pack the public core package
         working-directory: packages/core
@@ -281,6 +282,11 @@ jobs:
           npm run typecheck
           npm run build
           npm pack --silent
+
+      - name: Setup advertised core runtime
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.runtime }}
 
       - name: Resolve the packed triad through ESM and CJS export maps
         working-directory: packages/core

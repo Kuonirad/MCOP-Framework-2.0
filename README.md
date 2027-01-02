@@ -288,7 +288,7 @@ This is not ethics-washing. It is the framework practicing its thesis:
 | 🧬 **Proteome (v2.4)** | `ProteomeOrchestrator` | 150-node sparse substrate | Replicator dynamics · Edge-of-chaos · CUDA-routed |
 | 🔥 **ThermoTruth** | `thermoTruthKernel` | Free-energy physical constraint (opt-in) | `F = U − T·S` · Deterministic · Merkle-neutral |
 | 🛰️ **Drift Sentinel** | `DriftSentinelKernel` | Δ(T_d, B_e) sensor for indirect-injection drift | Welford-online σ-threshold · Stigmergic signals · Merkle-linked rewind |
-| 🟡 **Provenance** | `ProvenanceMetadata` | Cryptographic lineage | SHA-256 · ISO8601 · UUID-v4 |
+| 🟡 **Provenance** | `ProvenanceMetadata` | Cryptographic lineage | SHA-256 · content-addressed trace id |
 
 </div>
 
