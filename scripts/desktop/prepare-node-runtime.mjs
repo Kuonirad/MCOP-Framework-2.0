@@ -13,7 +13,7 @@ const NODE_DIST_ORIGIN = 'https://nodejs.org';
 /**
  * Compile-time integrity pins for official Node.js archives used as the
  * desktop sidecar. Archive digests are taken from upstream SHASUMS256.txt for
- * the matching release (https://nodejs.org/dist/v22.23.3/SHASUMS256.txt).
+ * the matching release (https://nodejs.org/dist/v22.23.5/SHASUMS256.txt).
  * Binary digests were computed once from the executable extracted from each
  * archive after its upstream archive digest had been verified.
  *
@@ -23,22 +23,22 @@ const NODE_DIST_ORIGIN = 'https://nodejs.org';
  *   before extract / install
  */
 export const NODE_SIDECAR_PINS = Object.freeze({
-  '22.23.3': Object.freeze({
-    'node-v22.23.3-win-x64.zip': Object.freeze({
-      archiveSha256: '2b0ff57b049cda1bbcea2240eec20467018713c1efe1f7360c2681859b90ed71',
-      binarySha256: '9c9245166b4a8e182e0b797da9c20136117ff24368eaff1fec8343a123c8db0e',
+  '22.23.5': Object.freeze({
+    'node-v22.23.5-win-x64.zip': Object.freeze({
+      archiveSha256: '4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3',
+      binarySha256: '247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a',
     }),
-    'node-v22.23.3-win-arm64.zip': Object.freeze({
-      archiveSha256: '33dad22e4cef5ee8f9fbb1b0d037fdacd0e56d12a4580f0d63f68b894deab535',
-      binarySha256: 'b5a3165ec6f24c0b1fe2a10fed58e03f6c1d7d141beb3b225ff030ceac6c5eb5',
+    'node-v22.23.5-win-arm64.zip': Object.freeze({
+      archiveSha256: 'c1856817f611738c77534efbff8a5a17990593eab24046bc8d2c23a77a160d13',
+      binarySha256: 'c2eaa48231229b966bfef21554df203221862a9fc94ec2a6908aad5eaa6c0ba0',
     }),
-    'node-v22.23.3-linux-x64.tar.xz': Object.freeze({
-      archiveSha256: 'df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de',
-      binarySha256: 'fde6a4bf8d0562f7751d1a2d6cb9b417c4cfe107bbcb0aa3e9a24e125e348f48',
+    'node-v22.23.5-linux-x64.tar.xz': Object.freeze({
+      archiveSha256: 'cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8',
+      binarySha256: '2f822d544601dfff107f57d945b649d15c5bf6302595735a6bd9cdc7ee9669bd',
     }),
-    'node-v22.23.3-linux-arm64.tar.xz': Object.freeze({
-      archiveSha256: 'a44aeb94849a299b22df10b9e622ec2f605c2183501bc40590705131de7c740f',
-      binarySha256: 'd09e299258c24f7cdf6f5d5ec185e3a56512b27a697113735dac909f1cac7b8d',
+    'node-v22.23.5-linux-arm64.tar.xz': Object.freeze({
+      archiveSha256: '2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09',
+      binarySha256: 'bb71f797d1b3d156d012c59b152c413cf7d4940156cafcde28f1731201ceaf1c',
     }),
   }),
 });

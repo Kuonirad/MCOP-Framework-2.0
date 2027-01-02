@@ -1,6 +1,6 @@
 # OpenSSF Scorecard requires the base image to be pinned by digest.
 # Refresh with: docker buildx imagetools inspect node:22.22.2-slim
-FROM node:22.23.3-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c AS base
+FROM node:22.23.5-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
 
 ENV NODE_ENV=production
 WORKDIR /app
